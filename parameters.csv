@@ -110,9 +110,9 @@ fan_grille_r,mm,fan_s/2 - 3 mm,22,"Fan grille: slots end inside this circle (the
 clip_y_mid,mm,-5 mm,-5,Side clips: middle pair Y centre,false
 clip_x_front2,mm,-clip_x_front,-44.5,Second front wall clip X centre (left of the banana sockets),false
 clip_x_rear2,mm,-45 mm,-45,Second rear wall clip X centre (left of the LM2596),false
-iec_latch_w1,mm,10 mm,10,"IEC wide latch pocket width (latch 8 mm), on the side toward the rocker (+X)",false
+iec_latch_w1,mm,11 mm,11,"IEC wide latch pocket width (latch 8 mm; 11 after test print, was 10), on the side toward the rocker (+X)",false
 iec_latch_x1,mm,16.3 mm,16.3,"IEC wide latch centre, X from the inlet centre (scaled from photo)",false
-iec_latch_w2,mm,8 mm,8,IEC narrow latch pocket width (latch 5.6 mm),false
+iec_latch_w2,mm,9 mm,9,IEC narrow latch pocket width (latch 5.6 mm; 9 after test print, was 8),false
 iec_latch_x2,mm,-11.3 mm,-11.3,"IEC narrow latch centre, X from the inlet centre (scaled from photo)",false
 lm2_x,mm,-52.4 mm,-52.4,Small buck module (23.5 x 43.5): lower hole X,false
 lm2_z,mm,40 mm,40,Small buck module: lower hole Z,false
