@@ -64,6 +64,14 @@ static modbusMasterContext_t gModbusCtx;
 static uint16_t gParsedRegisters[MODBUS_RTU_MAX_REGS_PER_REQUEST];
 
 /**
+ * @brief Set once a full retry sequence has already logged a "giving up" for the current
+ * outage, so a stuck/unplugged slave does not spam gPSU on every single poll cycle. Cleared
+ * the moment any response bytes are actually received again (see processCompleteResponse()),
+ * so the next outage still logs its own "giving up" once.
+ */
+static bool gTimeoutLoggingSuppressed = false;
+
+/**
  * @brief Computes the standard Modbus CRC16 (poly 0xA001, init 0xFFFF) over a byte buffer.
  *
  * @param[in] buffer Bytes to checksum.
@@ -198,6 +206,11 @@ static void retransmitForRetry(void)
 static void processCompleteResponse(void)
 {
     uint8_t totalLength = gModbusCtx.expectedResponseLength;
+
+    /* Any response bytes at all mean the slave is physically there and talking, even if this
+     * particular frame turns out corrupt/unexpected - re-arm the "giving up" log for the next
+     * outage instead of staying silent forever. */
+    gTimeoutLoggingSuppressed = false;
     uint16_t receivedCrc;
     uint16_t computedCrc;
     uint8_t functionByte = gModbusCtx.responseBuffer[1];
@@ -291,15 +304,23 @@ void modbusRtuMasterProcess(void)
     {
         if (gModbusCtx.retryCount < PSU_MODBUS_MAX_RETRIES)
         {
-            gPSU("Modbus timeout, retry %u/%u (slave %u, func 0x%02X)\n",
-                 (unsigned)(gModbusCtx.retryCount + 1U), (unsigned)PSU_MODBUS_MAX_RETRIES,
-                 (unsigned)gModbusCtx.targetSlaveAddr, (unsigned)gModbusCtx.pendingFunctionCode);
+            if (!gTimeoutLoggingSuppressed)
+            {
+                gPSU("Modbus timeout, retry %u/%u (slave %u, func 0x%02X)\n",
+                     (unsigned)(gModbusCtx.retryCount + 1U), (unsigned)PSU_MODBUS_MAX_RETRIES,
+                     (unsigned)gModbusCtx.targetSlaveAddr, (unsigned)gModbusCtx.pendingFunctionCode);
+            }
             retransmitForRetry();
         }
         else
         {
-            gPSU("Modbus timeout, giving up (slave %u, func 0x%02X)\n",
-                 (unsigned)gModbusCtx.targetSlaveAddr, (unsigned)gModbusCtx.pendingFunctionCode);
+            if (!gTimeoutLoggingSuppressed)
+            {
+                gPSU("Modbus timeout, giving up (slave %u, func 0x%02X) - silencing further "
+                     "retries until a reply is seen again\n",
+                     (unsigned)gModbusCtx.targetSlaveAddr, (unsigned)gModbusCtx.pendingFunctionCode);
+                gTimeoutLoggingSuppressed = true;
+            }
             finishTransaction(MODBUS_RESULT_TIMEOUT, NULL, 0U);
         }
     }

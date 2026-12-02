@@ -24,8 +24,15 @@ network can view live readings and control the output at the same time.
   `../docs/XY-SK60_Modbus_Protocol.pdf` describes the interface as TTL). 115200 baud, 8N1,
   default slave address `1`. The module only implements function codes `0x03` (read holding
   registers), `0x06` (write single register) and `0x10` (write multiple registers).
-* **Network mode:** AP-only. The ESP32 creates its own WiFi network; clients join that network
-  directly and open the device's IP in a browser. No router/internet dependency.
+* **Network mode:** STA-only. The ESP32 joins the home WiFi network (credentials are
+  `WIFI_STA_SSID`/`WIFI_STA_PASSWORD` in `include/secrets.h` - gitignored and never committed
+  since this repo is public; copy `include/secrets.h.example` to `include/secrets.h` and fill in
+  your own network before building) and publishes an mDNS hostname
+  (`http://xy-sk60.local`, see `WIFI_MDNS_HOSTNAME`) so the control page stays reachable at a
+  fixed address even if the router hands out a different DHCP IP. Chosen over a standalone AP
+  because an AP with no internet uplink forces every client device to disconnect from its own
+  network (and lose internet) just to reach the PSU page — STA mode means anyone already on the
+  home network reaches it with no switching.
 * **Web UI:** served from **LittleFS** (`control/data/index.html`, `app.js`, `style.css`), not
   embedded in firmware. After editing anything in `control/data/`, run `pio run -t uploadfs`
   before `pio run -t upload`.
@@ -486,8 +493,8 @@ not just in the HTML (see §7).
 2. **Phase 1 — Modbus master:** `hardware.h`, hand-written non-blocking Modbus RTU master
    (`modbusRtuMaster`) plus the PSU-specific poll/write state machine (`psuModbus`) for the
    register block in §6, logged via `gDBG`/`gPSU`.
-3. **Phase 2 — AP + static page:** bring up the WiFi AP, LittleFS, `ESPAsyncWebServer` serving the
-   (placeholder) page from `control/data/`.
+3. **Phase 2 — STA + static page:** join the home WiFi network, start mDNS, bring up LittleFS and
+   `ESPAsyncWebServer` serving the (placeholder) page from `control/data/`.
 4. **Phase 3 — telemetry WebSocket:** broadcast the JSON telemetry snapshot from §7 to all
    connected clients.
 5. **Phase 4 — control WebSocket:** handle `setVSet`/`setISet`/`setOutput` commands into the

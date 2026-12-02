@@ -61,4 +61,25 @@
 /** @brief How often the Phase 0/1 bench build logs a telemetry line over gDBG. */
 #define PSU_TELEMETRY_LOG_INTERVAL_MS (1000U)
 
+/**
+ * @brief Home WiFi credentials (WIFI_STA_SSID / WIFI_STA_PASSWORD). This repo is public, so the
+ * actual values live in secrets.h, which is gitignored and never committed - copy
+ * secrets.h.example to secrets.h and fill in your own network's credentials before building.
+ * Anyone already on that network can both view and control the PSU (no further in-app login -
+ * see CLAUDE.md §7); that password is the only gate at the network layer.
+ */
+#include "secrets.h"
+
+/** @brief How often wifiStaProcess() retries WiFi.begin() while disconnected. */
+#define WIFI_STA_RECONNECT_INTERVAL_MS (5000U)
+
+/**
+ * @brief mDNS hostname the control page is published under, so it stays reachable at a fixed
+ * name (http://xy-sk60.local) even if the router hands out a different DHCP address.
+ */
+#define WIFI_MDNS_HOSTNAME      "xy-sk60"
+
+/** @brief TCP port the HTTP/WebSocket server listens on. */
+#define HTTP_SERVER_PORT        (80U)
+
 #endif /* HARDWARE_H */

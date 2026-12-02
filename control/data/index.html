@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XY-SK60 DPS Control</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h1>XY-SK60 DPS Control</h1>
+  <div id="linkStatus" class="pill pill-unknown">Phase 2 skeleton — not wired to telemetry yet</div>
+</header>
+
+<main>
+  <div id="protectBanner" class="protect-banner hidden">PROTECTION TRIPPED: <span id="protectText">—</span></div>
+
+  <section class="readouts">
+    <div class="readout readout-primary">
+      <span class="readout-label">Output Voltage</span>
+      <span class="readout-value"><span id="vOutValue">—</span><span class="readout-unit">V</span></span>
+    </div>
+    <div class="readout readout-primary">
+      <span class="readout-label">Output Current</span>
+      <span class="readout-value"><span id="iOutValue">—</span><span class="readout-unit">A</span></span>
+    </div>
+    <div class="readout readout-primary">
+      <span class="readout-label">Output Power</span>
+      <span class="readout-value"><span id="powerValue">—</span><span class="readout-unit">W</span></span>
+    </div>
+    <div class="readout">
+      <span class="readout-label">Input Voltage</span>
+      <span class="readout-value"><span id="uInValue">—</span><span class="readout-unit">V</span></span>
+    </div>
+    <div class="readout">
+      <span class="readout-label">Internal Temp</span>
+      <span class="readout-value"><span id="tInValue">—</span><span class="readout-unit">°C</span></span>
+    </div>
+    <div class="readout">
+      <span class="readout-label">Probe Temp</span>
+      <span class="readout-value"><span id="tExValue">no probe</span></span>
+    </div>
+    <div class="readout">
+      <span class="readout-label">Mode</span>
+      <span class="readout-value"><span id="cvccBadge" class="badge">—</span></span>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="control-card">
+      <label for="vSetInput">Voltage Setpoint (V)</label>
+      <div class="control-row">
+        <input type="number" id="vSetInput" min="0" max="36" step="0.01" value="0.00">
+        <button id="vSetApply" class="btn">Set</button>
+      </div>
+    </div>
+
+    <div class="control-card">
+      <label for="iSetInput">Current Limit (A)</label>
+      <div class="control-row">
+        <input type="number" id="iSetInput" min="0" max="5" step="0.001" value="0.000">
+        <button id="iSetApply" class="btn">Set</button>
+      </div>
+    </div>
+
+    <div class="control-card output-card">
+      <label>Output</label>
+      <button id="outputToggle" class="btn btn-output btn-off" disabled>OFF</button>
+    </div>
+  </section>
+
+  <p class="note">
+    Any device on this network can view and control this supply — there is no per-user login.
+    Controls are disabled until the live WebSocket link (Phase 3/4) is connected.
+  </p>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
