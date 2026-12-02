@@ -6,6 +6,7 @@
 
 #include <ESPAsyncWebServer.h>
 #include <LittleFS.h>
+#include <esp_log.h>
 
 #include "gprintf.h"
 #include "hardware.h"
@@ -34,6 +35,13 @@ bool webServerInit(void)
     {
         gDBG("LittleFS mount FAILED - web UI will not be served\n");
     }
+
+    /* ESPAsyncWebServer's static handler always probes for a "<file>.gz" sibling before
+     * falling back to the plain file; LittleFS logs that expected miss as an ESP-IDF "[E]"
+     * error on every single request even though the fallback succeeds. That log comes from
+     * the framework's own internal logger (esp_log), not from gprintf/gDBG/gPSU, so it can
+     * only be silenced at that source. */
+    esp_log_level_set("vfs_api", ESP_LOG_NONE);
 
     gHttpServer.serveStatic("/", LittleFS, "/").setDefaultFile("index.html");
     gHttpServer.onNotFound(handleNotFound);

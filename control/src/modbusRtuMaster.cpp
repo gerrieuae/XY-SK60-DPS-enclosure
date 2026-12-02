@@ -64,10 +64,26 @@ static modbusMasterContext_t gModbusCtx;
 static uint16_t gParsedRegisters[MODBUS_RTU_MAX_REGS_PER_REQUEST];
 
 /**
- * @brief Set once a full retry sequence has already logged a "giving up" for the current
- * outage, so a stuck/unplugged slave does not spam gPSU on every single poll cycle. Cleared
- * the moment any response bytes are actually received again (see processCompleteResponse()),
- * so the next outage still logs its own "giving up" once.
+ * @brief Set once any response bytes have ever been received since boot/init, meaning the
+ * slave has been physically present and talking at least once. While this is still false,
+ * timeouts are reported with a single quiet "no hardware connected" notice instead of the
+ * full retry sequence - there is nothing diagnostic to say yet about a slave that has never
+ * replied even once (most likely: not wired up yet).
+ */
+static bool gHasEverReceivedReply = false;
+
+/**
+ * @brief Set once the single "no hardware connected" notice has been logged, so it is never
+ * repeated while gHasEverReceivedReply stays false.
+ */
+static bool gNeverConnectedNoticeLogged = false;
+
+/**
+ * @brief Set once a full retry sequence has already logged its "waiting to connect to
+ * hardware" for the current outage (only used once gHasEverReceivedReply is true - a slave
+ * that has talked before and then stopped), so a stuck slave does not spam gPSU on every
+ * single poll cycle. Cleared the moment any response bytes are received again (see
+ * processCompleteResponse()), so the next outage still logs its own sequence once.
  */
 static bool gTimeoutLoggingSuppressed = false;
 
@@ -210,6 +226,7 @@ static void processCompleteResponse(void)
     /* Any response bytes at all mean the slave is physically there and talking, even if this
      * particular frame turns out corrupt/unexpected - re-arm the "giving up" log for the next
      * outage instead of staying silent forever. */
+    gHasEverReceivedReply = true;
     gTimeoutLoggingSuppressed = false;
     uint16_t receivedCrc;
     uint16_t computedCrc;
@@ -304,7 +321,7 @@ void modbusRtuMasterProcess(void)
     {
         if (gModbusCtx.retryCount < PSU_MODBUS_MAX_RETRIES)
         {
-            if (!gTimeoutLoggingSuppressed)
+            if (gHasEverReceivedReply && !gTimeoutLoggingSuppressed)
             {
                 gPSU("Modbus timeout, retry %u/%u (slave %u, func 0x%02X)\n",
                      (unsigned)(gModbusCtx.retryCount + 1U), (unsigned)PSU_MODBUS_MAX_RETRIES,
@@ -314,10 +331,19 @@ void modbusRtuMasterProcess(void)
         }
         else
         {
-            if (!gTimeoutLoggingSuppressed)
+            if (!gHasEverReceivedReply)
             {
-                gPSU("Modbus timeout, giving up (slave %u, func 0x%02X) - silencing further "
-                     "retries until a reply is seen again\n",
+                if (!gNeverConnectedNoticeLogged)
+                {
+                    gPSU("No hardware connected (slave %u) - will retry in the background\n",
+                         (unsigned)gModbusCtx.targetSlaveAddr);
+                    gNeverConnectedNoticeLogged = true;
+                }
+            }
+            else if (!gTimeoutLoggingSuppressed)
+            {
+                gPSU("Modbus timeout, giving up (slave %u, func 0x%02X) - waiting to connect "
+                     "to hardware\n",
                      (unsigned)gModbusCtx.targetSlaveAddr, (unsigned)gModbusCtx.pendingFunctionCode);
                 gTimeoutLoggingSuppressed = true;
             }
