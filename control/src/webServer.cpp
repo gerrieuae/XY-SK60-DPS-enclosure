@@ -6,7 +6,6 @@
 
 #include <ESPAsyncWebServer.h>
 #include <LittleFS.h>
-#include <esp_log.h>
 
 #include "gprintf.h"
 #include "hardware.h"
@@ -37,12 +36,10 @@ bool webServerInit(void)
     }
 
     /* ESPAsyncWebServer's static handler always probes for a "<file>.gz" sibling before
-     * falling back to the plain file; LittleFS logs that expected miss as an ESP-IDF "[E]"
-     * error on every single request even though the fallback succeeds. That log comes from
-     * the framework's own internal logger (esp_log), not from gprintf/gDBG/gPSU, so it can
-     * only be silenced at that source. */
-    esp_log_level_set("vfs_api", ESP_LOG_NONE);
-
+     * falling back to the plain file; that expected miss is logged by the Arduino-ESP32 core's
+     * own internal [E] logger (not gprintf/gDBG/gPSU) - silenced via CORE_DEBUG_LEVEL=0 in
+     * platformio.ini instead, since that logger is gated at compile time, not by esp_log_* at
+     * runtime. */
     gHttpServer.serveStatic("/", LittleFS, "/").setDefaultFile("index.html");
     gHttpServer.onNotFound(handleNotFound);
     gHttpServer.begin();
@@ -50,4 +47,9 @@ bool webServerInit(void)
     gDBG("HTTP server listening on port %u\n", (unsigned)HTTP_SERVER_PORT);
 
     return fsMounted;
+}
+
+AsyncWebServer *webServerGetInstance(void)
+{
+    return &gHttpServer;
 }

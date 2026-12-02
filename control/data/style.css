@@ -107,6 +107,28 @@ main {
   margin-left: 0.2rem;
 }
 
+/* A readout card holding more than one label/value pair (e.g. VOUT+IOUT together), each pair
+   laid out as its own row instead of the single stacked label-over-value of a plain .readout. */
+.readout-group {
+  gap: 0.5rem;
+}
+
+.readout-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.readout-row + .readout-row {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--panel-border);
+}
+
+.readout-row .readout-value {
+  font-size: 1.3rem;
+}
+
 .badge {
   display: inline-block;
   font-size: 1rem;
@@ -138,11 +160,20 @@ main {
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  flex: 0 0 auto;
+  min-width: 2.8rem;
 }
 
-.control-row {
+/* V-SET and I-SET combined into one control-card: each is its own label+input+button row. */
+.control-row-labeled {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.control-row-labeled + .control-row-labeled {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--panel-border);
 }
 
 input[type="number"] {
@@ -157,15 +188,26 @@ input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 
+/* "Bulge" push-button look: a light-to-dark gradient plus a solid drop shadow stand in for the
+   button's raised edge; pressing it flattens the gradient and collapses the shadow so it reads
+   as physically pushed in, not just a colour change. */
 .btn {
-  background: var(--accent);
+  background: linear-gradient(180deg, #5cb6ff 0%, var(--accent) 55%, #2f8ddb 100%);
   color: #06141f;
   border: none;
-  border-radius: 8px;
-  padding: 0.55rem 1rem;
+  border-radius: 10px;
+  padding: 0.6rem 1.1rem;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 3px 0 #1f6aa8, 0 5px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transform: translateY(0);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 #1f6aa8, 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .btn:disabled {
@@ -180,8 +222,25 @@ input[type="number"] {
   font-size: 1.1rem;
 }
 
-.btn-off { background: #3a3f46; color: var(--text); }
-.btn-on { background: var(--ok); color: #06141f; }
+.btn-off {
+  background: linear-gradient(180deg, #5b616b 0%, #3a3f46 55%, #24282e 100%);
+  color: var(--text);
+  box-shadow: 0 3px 0 #16181b, 0 5px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.btn-on {
+  background: linear-gradient(180deg, #5fe3ae 0%, var(--ok) 55%, #289b6c 100%);
+  color: #06141f;
+  box-shadow: 0 3px 0 #1a6c4b, 0 5px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-off:active:not(:disabled) {
+  box-shadow: 0 0 0 #16181b, 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.btn-on:active:not(:disabled) {
+  box-shadow: 0 0 0 #1a6c4b, 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
 
 .note {
   color: var(--text-dim);

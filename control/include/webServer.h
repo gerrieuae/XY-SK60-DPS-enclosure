@@ -11,13 +11,24 @@
 #include <stdbool.h>
 
 #ifdef __cplusplus
+
+class AsyncWebServer;
+
+/**
+ * @brief Returns the HTTP server instance owned by this module, so another module (the /ws
+ * WebSocket handler, Phase 3+) can attach a handler to it without owning its lifecycle.
+ *
+ * @return Pointer to the server, valid only after webServerInit() has run; NULL before that.
+ */
+AsyncWebServer *webServerGetInstance(void);
+
 extern "C" {
 #endif
 
 /**
  * @brief Mounts LittleFS and starts the async HTTP server serving control/data/ at "/".
  *
- * Call once from setup(), after wifiApInit(). This is a one-time, setup-only call; the
+ * Call once from setup(), after wifiStaInit(). This is a one-time, setup-only call; the
  * resulting AsyncWebServer runs its own non-blocking event-driven I/O and needs no process()
  * call from loop().
  *

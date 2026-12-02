@@ -1,9 +1,9 @@
 /**
  * @file main.cpp
- * @brief Phase 0-2 bench build: WiFi STA + static web UI skeleton (Phase 2), plus the Modbus
- * master/PSU poll state machine (Phase 0/1) still logging telemetry over gDBG. The web UI has
- * no live data or controls yet - that is the /ws WebSocket work in Phase 3/4
- * (see control/CLAUDE.md §10 roadmap).
+ * @brief Phase 0-3 bench build: WiFi STA + static web UI (Phase 2) now broadcasting live PSU
+ * telemetry over the /ws WebSocket (Phase 3), plus the Modbus master/PSU poll state machine
+ * (Phase 0/1) still also logging over gDBG. The web UI can display live readings but cannot yet
+ * send commands - that is the Phase 4 work (see control/CLAUDE.md §10 roadmap).
  */
 #include <Arduino.h>
 
@@ -12,6 +12,7 @@
 #include "psuModbus.h"
 #include "webServer.h"
 #include "wifiSta.h"
+#include "wsTelemetry.h"
 
 static uint32_t gLastTelemetryLogTimestamp = 0U;
 static bool gWasLinkOkForTelemetryLog = false;
@@ -53,12 +54,14 @@ void setup(void)
     psuModbusInit();
     (void)wifiStaInit();
     (void)webServerInit();
+    (void)wsTelemetryInit();
 }
 
 void loop(void)
 {
     psuModbusProcess();
     wifiStaProcess();
+    wsTelemetryProcess();
 
     if ((millis() - gLastTelemetryLogTimestamp) >= PSU_TELEMETRY_LOG_INTERVAL_MS)
     {
