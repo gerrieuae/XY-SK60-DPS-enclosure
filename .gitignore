@@ -8,3 +8,6 @@ PSU_Enclosure_120x85_backup*.sc
 
 # Claude Code local settings
 .claude/
+
+# PlatformIO build output (control/)
+control/.pio/
