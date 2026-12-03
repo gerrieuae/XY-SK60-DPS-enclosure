@@ -17,7 +17,7 @@
 <main>
   <div id="protectBanner" class="protect-banner hidden">PROTECTION TRIPPED: <span id="protectText">—</span></div>
 
-  <section class="readouts">
+  <section class="dashboard-grid">
     <div class="readout readout-primary readout-group">
       <div class="readout-row">
         <span class="readout-label">Output Voltage</span>
@@ -29,14 +29,24 @@
       </div>
     </div>
 
-    <div class="readout readout-group">
-      <div class="readout-row">
-        <span class="readout-label">Input Voltage</span>
-        <span class="readout-value"><span id="uInValue">—</span><span class="readout-unit">V</span></span>
+    <div class="control-card">
+      <div class="control-row-labeled">
+        <label for="vSetInput">V-SET</label>
+        <input type="number" id="vSetInput" min="0" max="36" step="0.01" value="0.00">
+        <button id="vSetApply" class="btn">Set</button>
       </div>
+      <div class="control-row-labeled">
+        <label for="iSetInput">I-SET</label>
+        <input type="number" id="iSetInput" min="0" max="5" step="0.001" value="0.000">
+        <button id="iSetApply" class="btn">Set</button>
+      </div>
+    </div>
+
+    <div class="control-card output-card">
+      <button id="outputToggle" class="btn btn-output btn-off" disabled>OFF</button>
       <div class="readout-row">
-        <span class="readout-label">Mode</span>
-        <span class="readout-value"><span id="cvccBadge" class="badge">—</span></span>
+        <span class="readout-label">Output Power</span>
+        <span class="readout-value"><span id="powerValue">—</span><span class="readout-unit">W</span></span>
       </div>
     </div>
 
@@ -50,27 +60,15 @@
         <span class="readout-value"><span id="tExValue">no probe</span></span>
       </div>
     </div>
-  </section>
 
-  <section class="controls">
-    <div class="control-card">
-      <div class="control-row-labeled">
-        <label for="iSetInput">I-SET</label>
-        <input type="number" id="iSetInput" min="0" max="5" step="0.001" value="0.000">
-        <button id="iSetApply" class="btn">Set</button>
-      </div>
-    </div>
-
-    <div class="control-card output-card">
-      <button id="outputToggle" class="btn btn-output btn-off" disabled>OFF</button>
-      <div class="control-row-labeled">
-        <label for="vSetInput">V-SET</label>
-        <input type="number" id="vSetInput" min="0" max="36" step="0.01" value="0.00">
-        <button id="vSetApply" class="btn">Set</button>
+    <div class="readout readout-group">
+      <div class="readout-row">
+        <span class="readout-label">Input Voltage</span>
+        <span class="readout-value"><span id="uInValue">—</span><span class="readout-unit">V</span></span>
       </div>
       <div class="readout-row">
-        <span class="readout-label">Output Power</span>
-        <span class="readout-value"><span id="powerValue">—</span><span class="readout-unit">W</span></span>
+        <span class="readout-label">Mode</span>
+        <span class="readout-value"><span id="cvccBadge" class="badge">—</span></span>
       </div>
     </div>
   </section>
