@@ -1,0 +1,8 @@
+Makefile
+*.o
+moc_*.cpp
+qrc_*.cpp
+moc_predefs.h
+.qmake.stash
+xysk60-qt-control
+build/
