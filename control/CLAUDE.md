@@ -485,6 +485,11 @@ not just in the HTML (see §7).
 * Upload web UI (after editing `control/data/*`): `pio run -t uploadfs`
 * Monitor: `pio device monitor`
 * Clean: `pio run -t clean`
+* **No XY-SK60/cable connected yet?** Build/flash the `ESP32-sim` environment instead (e.g.
+  `pio run -e ESP32-sim -t upload -t uploadfs`) to exercise WiFi/WebSocket/BLE/the web UI against
+  a simulated PSU (`-D NO_MODBUS_HARDWARE`, see `psuModbus.cpp`'s file header) instead of the
+  real Modbus transport. Plain `pio run`/`pio run -t upload` (no `-e`) always targets the real
+  `ESP32` environment by default.
 
 ---
 

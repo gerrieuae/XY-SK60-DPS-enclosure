@@ -26,6 +26,7 @@ QString statusStyle(const QString &color)
 MainWindow::MainWindow(QWidget *parent)
     : QWidget(parent)
     , m_outputOn(false)
+    , m_locked(false)
 {
     buildUi();
 
@@ -92,11 +93,16 @@ void MainWindow::buildUi()
     m_outputToggleButton = new QPushButton(QStringLiteral("OFF"));
     m_outputToggleButton->setCheckable(false);
     m_powerValue = new QLabel(QStringLiteral("-- W"));
+    m_lockToggleButton = new QPushButton(QStringLiteral("UNLOCKED"));
     onOffLayout->addWidget(m_outputToggleButton, 0, 0);
     onOffLayout->addWidget(new QLabel(QStringLiteral("Power:")), 0, 1);
     onOffLayout->addWidget(m_powerValue, 0, 2);
+    onOffLayout->addWidget(new QLabel(QStringLiteral("Panel:")), 1, 0);
+    onOffLayout->addWidget(m_lockToggleButton, 1, 1, 1, 2);
     connect(m_outputToggleButton, &QPushButton::clicked,
             this, &MainWindow::onOutputToggleClicked);
+    connect(m_lockToggleButton, &QPushButton::clicked,
+            this, &MainWindow::onLockToggleClicked);
 
     auto *tempGroup = new QGroupBox(QStringLiteral("Temperatures"));
     auto *tempLayout = new QGridLayout(tempGroup);
@@ -202,6 +208,12 @@ void MainWindow::applyTelemetry(const QJsonObject &telemetry)
         m_outputOn ? QStringLiteral("background-color: #3ecf8e;")
                    : QStringLiteral("background-color: #3a3f46; color: white;"));
 
+    m_locked = telemetry.value(QStringLiteral("locked")).toBool();
+    m_lockToggleButton->setText(m_locked ? QStringLiteral("LOCKED") : QStringLiteral("UNLOCKED"));
+    m_lockToggleButton->setStyleSheet(
+        m_locked ? QStringLiteral("background-color: #3ecf8e;")
+                 : QStringLiteral("background-color: #3a3f46; color: white;"));
+
     const int protectCode = telemetry.value(QStringLiteral("protect")).toInt();
     if (protectCode != 0)
     {
@@ -233,11 +245,11 @@ void MainWindow::sendCommand(const QString &cmd, double value)
     m_webSocket.sendTextMessage(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
 }
 
-void MainWindow::sendOutputCommand(bool on)
+void MainWindow::sendBoolCommand(const QString &cmd, bool value)
 {
     QJsonObject obj;
-    obj[QStringLiteral("cmd")] = QStringLiteral("setOutput");
-    obj[QStringLiteral("value")] = on;
+    obj[QStringLiteral("cmd")] = cmd;
+    obj[QStringLiteral("value")] = value;
     m_webSocket.sendTextMessage(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
 }
 
@@ -253,5 +265,10 @@ void MainWindow::onISetApplyClicked()
 
 void MainWindow::onOutputToggleClicked()
 {
-    sendOutputCommand(!m_outputOn);
+    sendBoolCommand(QStringLiteral("setOutput"), !m_outputOn);
+}
+
+void MainWindow::onLockToggleClicked()
+{
+    sendBoolCommand(QStringLiteral("setLock"), !m_locked);
 }

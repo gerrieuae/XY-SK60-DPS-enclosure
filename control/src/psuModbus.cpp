@@ -1,6 +1,12 @@
 /**
  * @file psuModbus.cpp
  * @brief Implementation of the XY-SK60 poll/write state machine (see psuModbus.h).
+ *
+ * Build with -D NO_MODBUS_HARDWARE (see the "ESP32-sim" platformio.ini environment) to replace
+ * the real Modbus transport with a simple in-memory simulation, so the WiFi/WebSocket/BLE/web UI
+ * layers above this module can be exercised end-to-end with no XY-SK60 or cable connected. The
+ * public API (psuModbusGetTelemetry, psuModbusSetVoltage/Current/Output/Lock, ...) behaves
+ * identically either way - nothing above this file needs to know which mode is active.
  */
 #include "psuModbus.h"
 
@@ -49,6 +55,8 @@ static float clampFloat(float value, float minValue, float maxValue)
     }
     return value;
 }
+
+#ifndef NO_MODBUS_HARDWARE
 
 /**
  * @brief Callback for the routine telemetry poll (PSU_REG_V_SET..PSU_REG_ONOFF block read).
@@ -236,9 +244,89 @@ static void dispatchPollIfDue(void)
                                           PSU_POLL_REG_COUNT, onPollComplete, NULL);
 }
 
+#else /* NO_MODBUS_HARDWARE */
+
+/** @brief Fake resistive load the simulation pretends is attached to the output, in ohms. */
+#define SIM_LOAD_RESISTANCE_OHMS (10.0f)
+
+/**
+ * @brief Applies any pending setpoint writes directly to the simulated telemetry, in place of
+ * sending them to a real slave. Mirrors dispatchPendingWrite()'s effect once a real write would
+ * have succeeded and the next poll had read it back.
+ */
+static void simulateApplyPendingWrites(void)
+{
+    if (gPendingOutputWrite.pending)
+    {
+        gTelemetry.outputOn = (gPendingOutputWrite.rawValue != 0U);
+        gPendingOutputWrite.pending = false;
+    }
+    if (gPendingVSetWrite.pending)
+    {
+        gTelemetry.vSetVolts = (float)gPendingVSetWrite.rawValue / 100.0f;
+        gPendingVSetWrite.pending = false;
+    }
+    if (gPendingISetWrite.pending)
+    {
+        gTelemetry.iSetAmps = (float)gPendingISetWrite.rawValue / 1000.0f;
+        gPendingISetWrite.pending = false;
+    }
+    if (gPendingLockWrite.pending)
+    {
+        gTelemetry.locked = (gPendingLockWrite.rawValue != 0U);
+        gPendingLockWrite.pending = false;
+    }
+}
+
+/**
+ * @brief Recomputes simulated VOUT/IOUT/POWER/CVCC against a fake resistive load
+ * (SIM_LOAD_RESISTANCE_OHMS), so raising I-SET past what V-SET would otherwise draw visibly
+ * switches the simulation into constant-current mode, same as the real unit would.
+ */
+static void simulateUpdateTelemetry(void)
+{
+    if (gTelemetry.outputOn)
+    {
+        float desiredCurrent = gTelemetry.vSetVolts / SIM_LOAD_RESISTANCE_OHMS;
+
+        if (desiredCurrent <= gTelemetry.iSetAmps)
+        {
+            gTelemetry.cvccMode = PSU_CVCC_MODE_CV;
+            gTelemetry.vOutVolts = gTelemetry.vSetVolts;
+            gTelemetry.iOutAmps = desiredCurrent;
+        }
+        else
+        {
+            gTelemetry.cvccMode = PSU_CVCC_MODE_CC;
+            gTelemetry.iOutAmps = gTelemetry.iSetAmps;
+            gTelemetry.vOutVolts = gTelemetry.iSetAmps * SIM_LOAD_RESISTANCE_OHMS;
+        }
+        gTelemetry.powerWatts = gTelemetry.vOutVolts * gTelemetry.iOutAmps;
+    }
+    else
+    {
+        gTelemetry.cvccMode = PSU_CVCC_MODE_CV;
+        gTelemetry.vOutVolts = 0.0f;
+        gTelemetry.iOutAmps = 0.0f;
+        gTelemetry.powerWatts = 0.0f;
+    }
+
+    gTelemetry.uInVolts = 36.0f;
+    gTelemetry.tInCelsius = 28.0f + (2.0f * sinf((float)millis() / 5000.0f));
+    gTelemetry.tExValid = false;
+    gTelemetry.protectCode = PSU_PROTECT_NORMAL;
+    gTelemetry.linkOk = true;
+}
+
+#endif /* NO_MODBUS_HARDWARE */
+
 void psuModbusInit(void)
 {
+#ifndef NO_MODBUS_HARDWARE
     modbusRtuMasterInit((uint8_t)PSU_UART_RX_PIN, (uint8_t)PSU_UART_TX_PIN, PSU_UART_BAUD_RATE);
+#else
+    gDBG("NO_MODBUS_HARDWARE: simulating the PSU, no real Modbus link\n");
+#endif
 
     gTelemetry.vSetVolts = 0.0f;
     gTelemetry.iSetAmps = 0.0f;
@@ -266,6 +354,7 @@ void psuModbusInit(void)
 
 void psuModbusProcess(void)
 {
+#ifndef NO_MODBUS_HARDWARE
     modbusRtuMasterProcess();
 
     if (modbusRtuMasterIsBusy())
@@ -277,6 +366,16 @@ void psuModbusProcess(void)
         return;
     }
     dispatchPollIfDue();
+#else
+    if ((millis() - gLastPollTimestamp) < PSU_POLL_INTERVAL_MS)
+    {
+        return;
+    }
+    gLastPollTimestamp = millis();
+
+    simulateApplyPendingWrites();
+    simulateUpdateTelemetry();
+#endif
 }
 
 void psuModbusGetTelemetry(psu_telemetry_t *outTelemetry)

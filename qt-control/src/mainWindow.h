@@ -30,18 +30,20 @@ private slots:
     void onVSetApplyClicked();
     void onISetApplyClicked();
     void onOutputToggleClicked();
+    void onLockToggleClicked();
     void attemptConnect();
 
 private:
     void buildUi();
     void applyTelemetry(const QJsonObject &telemetry);
     void sendCommand(const QString &cmd, double value);
-    void sendOutputCommand(bool on);
+    void sendBoolCommand(const QString &cmd, bool value);
     void setConnectionStatus(const QString &text, const QString &styleSheet);
 
     QWebSocket m_webSocket;
     QTimer m_reconnectTimer;
     bool m_outputOn;
+    bool m_locked;
 
     QLineEdit *m_hostEdit;
     QPushButton *m_connectButton;
@@ -57,6 +59,7 @@ private:
 
     QPushButton *m_outputToggleButton;
     QLabel *m_powerValue;
+    QPushButton *m_lockToggleButton;
 
     QLabel *m_tInValue;
     QLabel *m_tExValue;
