@@ -1,14 +1,15 @@
 /**
  * @file main.cpp
  * @brief Phase 0-4 bench build: WiFi STA + static web UI (Phase 2) broadcasting live PSU
- * telemetry over the /ws WebSocket (Phase 3) and accepting setVSet/setISet/setOutput control
- * commands back over the same socket (Phase 4), on top of the Modbus master/PSU poll state
- * machine (Phase 0/1) which also logs over gDBG. A NimBLE GATT stub (bleStub) is running too,
- * purely to measure flash/RAM footprint ahead of the real BLE feature.
+ * telemetry over the /ws WebSocket (Phase 3) and accepting setVSet/setISet/setOutput/setLock
+ * control commands back over the same socket (Phase 4), on top of the Modbus master/PSU poll
+ * state machine (Phase 0/1) which also logs over gDBG. A BLE GATT service (bleGatt) mirrors the
+ * same telemetry/commands over Bluetooth, for a future Android/desktop BLE client - see
+ * CLAUDE.md §14.
  */
 #include <Arduino.h>
 
-#include "bleStub.h"
+#include "bleGatt.h"
 #include "gprintf.h"
 #include "hardware.h"
 #include "psuModbus.h"
@@ -57,7 +58,7 @@ void setup(void)
     (void)wifiStaInit();
     (void)webServerInit();
     (void)wsTelemetryInit();
-    (void)bleStubInit();
+    (void)bleGattInit();
 }
 
 void loop(void)
@@ -65,6 +66,7 @@ void loop(void)
     psuModbusProcess();
     wifiStaProcess();
     wsTelemetryProcess();
+    bleGattProcess();
 
     if ((millis() - gLastTelemetryLogTimestamp) >= PSU_TELEMETRY_LOG_INTERVAL_MS)
     {

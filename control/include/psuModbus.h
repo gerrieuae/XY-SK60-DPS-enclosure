@@ -145,6 +145,14 @@ bool psuModbusSetCurrent(float amps);
  */
 bool psuModbusSetOutput(bool outputOn);
 
+/**
+ * @brief Queues a new panel key-lock state to be written on the next free transaction slot.
+ *
+ * @param[in] locked Desired LOCK state (true = panel buttons locked).
+ * @return Always true.
+ */
+bool psuModbusSetLock(bool locked);
+
 #ifdef __cplusplus
 }
 #endif

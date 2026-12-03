@@ -430,9 +430,10 @@ not just in the HTML (see §7).
 
 ## 7. Web UI & WebSocket Protocol
 
-* HTTP + WebSocket server: `ESPAsyncWebServer` (AP mode, no router). Static files
+* HTTP + WebSocket server: `ESPAsyncWebServer`, reachable once WiFi STA has joined the home
+  network (see §0 - **not** AP mode; there is no standalone access point). Static files
   (`index.html`, `app.js`, `style.css`) served from LittleFS at `control/data/`.
-* WebSocket endpoint: `/ws`. Any client connected to the ESP32's AP may both receive telemetry
+* WebSocket endpoint: `/ws`. Any client on the same network may both receive telemetry
   and send control commands — **no authentication, no per-client locking**; last write wins.
   On connect, the server immediately sends a full telemetry snapshot (don't wait for the next
   poll tick) so a newly-opened tab isn't blank.
@@ -440,7 +441,7 @@ not just in the HTML (see §7).
 
   ```json
   {"vout":12.34,"iout":1.234,"power":15.23,"uin":35.9,
-   "tin":28.5,"tex":null,"cvcc":"CV","protect":0,"onoff":true,
+   "tin":28.5,"tex":null,"cvcc":"CV","protect":0,"onoff":true,"locked":false,
    "vset":12.00,"iset":2.000,"linkOk":true}
   ```
 
@@ -451,10 +452,11 @@ not just in the HTML (see §7).
   {"cmd":"setVSet","value":12.5}
   {"cmd":"setISet","value":2.0}
   {"cmd":"setOutput","value":true}
+  {"cmd":"setLock","value":true}
   ```
 * Keep the JSON payloads flat and small — this runs on an ESP32 serving several concurrent
-  WebSocket clients; avoid building large JSON documents on every poll tick (`ArduinoJson` with a
-  fixed-capacity `StaticJsonDocument`, not dynamic/unbounded).
+  WebSocket clients; avoid building large JSON documents on every poll tick (ArduinoJson v7
+  `JsonDocument`, not an unbounded/nested structure).
 
 ---
 
@@ -495,16 +497,20 @@ not just in the HTML (see §7).
    register block in §6, logged via `gDBG`/`gPSU`.
 3. **Phase 2 — STA + static page:** join the home WiFi network, start mDNS, bring up LittleFS and
    `ESPAsyncWebServer` serving the (placeholder) page from `control/data/`.
-4. **Phase 3 — telemetry WebSocket:** broadcast the JSON telemetry snapshot from §7 to all
+4. **Phase 3 — telemetry WebSocket (done):** broadcast the JSON telemetry snapshot from §7 to all
    connected clients.
-5. **Phase 4 — control WebSocket:** handle `setVSet`/`setISet`/`setOutput` commands into the
-   Modbus write queue, with the clamping from §6.
-6. **Phase 5 — UI polish:** CV/CC badge, PROTECT alarm banner, link-lost indicator, graceful
-   "no probe" display for `tex`.
-7. **Phase 6 — multi-client test:** two or more browser tabs/devices on the AP at once; confirm a
-   command from any client is reflected on all, and a dropped client doesn't affect the others.
+5. **Phase 4 — control WebSocket (done):** handle `setVSet`/`setISet`/`setOutput`/`setLock`
+   commands into the Modbus write queue, with the clamping from §6.
+6. **Phase 5 — UI polish (done):** CV/CC badge, PROTECT alarm banner, link-lost indicator,
+   graceful "no probe" display for `tex`.
+7. **Phase 6 — multi-client test:** two or more browser tabs/devices on the same network at once;
+   confirm a command from any client is reflected on all, and a dropped client doesn't affect the
+   others.
 8. **Phase 7 — later, once the 10 kΩ NTC probe is fitted:** verify `T_EX` reads a plausible value;
    no firmware change should be required beyond removing the "no probe" placeholder in the UI.
+
+Outside this numbered roadmap, a BLE GATT service (`bleGatt.h`/`.cpp`) mirrors the same
+telemetry/commands over Bluetooth as a second, independent transport - see §14.
 
 ---
 
@@ -547,3 +553,47 @@ If ANY check fails:
 * Ignoring function return values
 * Writing untestable or non-deterministic logic
 * Trusting a browser-supplied setpoint without server-side clamping
+
+---
+
+## 14. BLE GATT Control Protocol
+
+A second, independent transport alongside the `/ws` WebSocket (§7) - same Modbus write queue
+underneath, same no-authentication/no-locking model, just reachable over Bluetooth LE instead of
+WiFi. This is the canonical protocol spec an Android or desktop BLE client must match; the
+firmware's own copy of these definitions lives in `include/bleGatt.h`.
+
+* Device name: `XY-SK60-DPS` (`BLE_DEVICE_NAME`, `hardware.h`).
+* Service UUID: `BLE_SERVICE_UUID` (`hardware.h`), exposing two characteristics:
+  * **Telemetry** (`BLE_TELEMETRY_CHARACTERISTIC_UUID`, read + notify): one
+    `ble_telemetry_frame_t` (18 bytes, packed), notified at most once every
+    `PSU_POLL_INTERVAL_MS` and only while a client is connected.
+  * **Command** (`BLE_COMMAND_CHARACTERISTIC_UUID`, write-only): one `ble_command_frame_t`
+    (3 bytes, packed) per write.
+* Frames are fixed-size **packed binary structs, not JSON** - BLE's default ATT MTU (23 bytes,
+  ~20 usable) is too small for a JSON object. A client must negotiate a larger MTU after
+  connecting (e.g. Android's `requestMtu()`) before subscribing to notifications.
+* `ble_telemetry_frame_t` fields use the same raw integer scaling as the XY-SK60's own Modbus
+  registers (§6) - e.g. `vOutRaw` is volts × 100 - so recovering an engineering-unit value is one
+  divide:
+
+  | Field         | Type     | Scaling          |
+  |---------------|----------|------------------|
+  | `vOutRaw`     | `uint16` | volts × 100      |
+  | `iOutRaw`     | `uint16` | amps × 1000      |
+  | `powerRaw`    | `uint16` | watts × 100      |
+  | `uInRaw`      | `uint16` | volts × 100      |
+  | `tInRaw`      | `int16`  | °C × 10          |
+  | `tExRaw`      | `int16`  | °C × 10 (meaningless unless the TEX_VALID flag is set) |
+  | `vSetRaw`     | `uint16` | volts × 100      |
+  | `iSetRaw`     | `uint16` | amps × 1000      |
+  | `protectCode` | `uint8`  | `psu_protect_code_t` value |
+  | `flags`       | `uint8`  | bitfield: bit0 `TEX_VALID`, bit1 `CVCC_CC`, bit2 `OUTPUT_ON`, bit3 `LOCKED`, bit4 `LINK_OK` |
+
+* `ble_command_frame_t`: `cmdType` (`uint8`, one of `BLE_CMD_SET_VSET`=1, `BLE_CMD_SET_ISET`=2,
+  `BLE_CMD_SET_OUTPUT`=3, `BLE_CMD_SET_LOCK`=4) followed by `value` (`uint16`) - same meaning and
+  scaling as the matching field above; `SET_OUTPUT`/`SET_LOCK` use `value` 0 or 1. An unknown
+  `cmdType` or a frame of the wrong length is silently ignored, same as a malformed WebSocket
+  command.
+* Server-side clamping (§6) applies identically regardless of transport - a BLE client is
+  untrusted input exactly like a WebSocket client.

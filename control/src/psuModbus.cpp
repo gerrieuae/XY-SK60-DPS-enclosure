@@ -27,6 +27,7 @@ static uint8_t gConsecutiveFailures;
 static psuPendingWrite_t gPendingOutputWrite;
 static psuPendingWrite_t gPendingVSetWrite;
 static psuPendingWrite_t gPendingISetWrite;
+static psuPendingWrite_t gPendingLockWrite;
 
 /**
  * @brief Clamps a float into [minValue, maxValue].
@@ -167,10 +168,28 @@ static void onISetWriteComplete(modbus_result_t result,
 }
 
 /**
+ * @brief Callback for a queued LOCK write.
+ */
+static void onLockWriteComplete(modbus_result_t result,
+                                 const uint16_t *registers,
+                                 uint8_t registerCount,
+                                 void *userContext)
+{
+    (void)registers;
+    (void)registerCount;
+    (void)userContext;
+    if (result != MODBUS_RESULT_SUCCESS)
+    {
+        gPSU("LOCK write failed, result=%d\n", (int)result);
+    }
+}
+
+/**
  * @brief Sends the highest-priority pending write, if any, and clears its pending flag.
  *
- * Priority order: output on/off first (safety-relevant), then voltage, then current. Only one
- * write is sent per call; remaining pending writes wait for the next free transaction slot.
+ * Priority order: output on/off first (safety-relevant), then voltage, then current, then the
+ * panel key-lock (cosmetic, lowest priority). Only one write is sent per call; remaining
+ * pending writes wait for the next free transaction slot.
  *
  * @return true if a write was dispatched this call.
  */
@@ -193,6 +212,12 @@ static bool dispatchPendingWrite(void)
         gPendingISetWrite.pending = false;
         return modbusRtuMasterWriteSingleReg(PSU_MODBUS_SLAVE_ADDR, (uint16_t)PSU_REG_I_SET,
                                               gPendingISetWrite.rawValue, onISetWriteComplete, NULL);
+    }
+    if (gPendingLockWrite.pending)
+    {
+        gPendingLockWrite.pending = false;
+        return modbusRtuMasterWriteSingleReg(PSU_MODBUS_SLAVE_ADDR, (uint16_t)PSU_REG_LOCK,
+                                              gPendingLockWrite.rawValue, onLockWriteComplete, NULL);
     }
     return false;
 }
@@ -236,6 +261,7 @@ void psuModbusInit(void)
     gPendingOutputWrite.pending = false;
     gPendingVSetWrite.pending = false;
     gPendingISetWrite.pending = false;
+    gPendingLockWrite.pending = false;
 }
 
 void psuModbusProcess(void)
@@ -300,5 +326,12 @@ bool psuModbusSetOutput(bool outputOn)
 {
     gPendingOutputWrite.rawValue = outputOn ? 1U : 0U;
     gPendingOutputWrite.pending = true;
+    return true;
+}
+
+bool psuModbusSetLock(bool locked)
+{
+    gPendingLockWrite.rawValue = locked ? 1U : 0U;
+    gPendingLockWrite.pending = true;
     return true;
 }

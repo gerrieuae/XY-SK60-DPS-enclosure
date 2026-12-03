@@ -26,12 +26,14 @@
     vSetApply: document.getElementById("vSetApply"),
     iSetInput: document.getElementById("iSetInput"),
     iSetApply: document.getElementById("iSetApply"),
-    outputToggle: document.getElementById("outputToggle")
+    outputToggle: document.getElementById("outputToggle"),
+    lockToggle: document.getElementById("lockToggle")
   };
 
   var activeSocket = null;
   var reconnectTimerId = null;
   var lastKnownOutputOn = false;
+  var lastKnownLocked = false;
 
   /**
    * @brief Disables every control (socket not open: nothing to send to).
@@ -40,6 +42,7 @@
     elements.vSetApply.disabled = true;
     elements.iSetApply.disabled = true;
     elements.outputToggle.disabled = true;
+    elements.lockToggle.disabled = true;
   }
 
   /**
@@ -49,6 +52,7 @@
     elements.vSetApply.disabled = false;
     elements.iSetApply.disabled = false;
     elements.outputToggle.disabled = false;
+    elements.lockToggle.disabled = false;
   }
 
   /**
@@ -111,6 +115,10 @@
     lastKnownOutputOn = !!telemetry.onoff;
     elements.outputToggle.textContent = lastKnownOutputOn ? "ON" : "OFF";
     elements.outputToggle.className = "btn btn-output " + (lastKnownOutputOn ? "btn-on" : "btn-off");
+
+    lastKnownLocked = !!telemetry.locked;
+    elements.lockToggle.textContent = lastKnownLocked ? "LOCKED" : "UNLOCKED";
+    elements.lockToggle.className = "btn btn-output " + (lastKnownLocked ? "btn-on" : "btn-off");
 
     if (telemetry.protect) {
       elements.protectBanner.classList.remove("hidden");
@@ -181,6 +189,9 @@
   });
   elements.outputToggle.addEventListener("click", function () {
     sendCommand("setOutput", !lastKnownOutputOn);
+  });
+  elements.lockToggle.addEventListener("click", function () {
+    sendCommand("setLock", !lastKnownLocked);
   });
 
   disableAllControls();

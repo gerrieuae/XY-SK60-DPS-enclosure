@@ -50,6 +50,7 @@ static size_t buildTelemetrySnapshot(char *buffer, size_t bufferSize)
     doc["cvcc"] = (telemetry.cvccMode == PSU_CVCC_MODE_CC) ? "CC" : "CV";
     doc["protect"] = (uint8_t)telemetry.protectCode;
     doc["onoff"] = telemetry.outputOn;
+    doc["locked"] = telemetry.locked;
     doc["vset"] = telemetry.vSetVolts;
     doc["iset"] = telemetry.iSetAmps;
     doc["linkOk"] = telemetry.linkOk;
@@ -58,8 +59,8 @@ static size_t buildTelemetrySnapshot(char *buffer, size_t bufferSize)
 }
 
 /**
- * @brief Parses one command frame ({"cmd":"setVSet"|"setISet"|"setOutput","value":...}, see
- * CLAUDE.md §7) and dispatches it into the Modbus write queue. Unknown/malformed frames are
+ * @brief Parses one command frame ({"cmd":"setVSet"|"setISet"|"setOutput"|"setLock","value":...},
+ * see CLAUDE.md §7) and dispatches it into the Modbus write queue. Unknown/malformed frames are
  * silently ignored - clients are untrusted input, never a reason to crash or log spam.
  *
  * @param[in] data Raw command frame bytes (not null-terminated).
@@ -87,6 +88,10 @@ static void handleCommandFrame(const uint8_t *data, size_t len)
     else if (strcmp(cmd, "setOutput") == 0)
     {
         (void)psuModbusSetOutput(doc["value"] | false);
+    }
+    else if (strcmp(cmd, "setLock") == 0)
+    {
+        (void)psuModbusSetLock(doc["value"] | false);
     }
 }
 

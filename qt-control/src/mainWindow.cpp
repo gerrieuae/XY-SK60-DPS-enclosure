@@ -44,15 +44,17 @@ void MainWindow::buildUi()
 {
     setWindowTitle(QStringLiteral("XY-SK60 DPS Control"));
 
-    auto *connectionRow = new QHBoxLayout();
+    auto *deviceRow = new QHBoxLayout();
     m_hostEdit = new QLineEdit(QString::fromLatin1(kDefaultHost));
+    deviceRow->addWidget(new QLabel(QStringLiteral("Device:")));
+    deviceRow->addWidget(m_hostEdit, 1);
+
+    auto *connectRow = new QHBoxLayout();
     m_connectButton = new QPushButton(QStringLiteral("Connect"));
     m_connectionStatusLabel = new QLabel(QStringLiteral("Connecting..."));
     m_connectionStatusLabel->setStyleSheet(statusStyle(QStringLiteral("orange")));
-    connectionRow->addWidget(new QLabel(QStringLiteral("Device:")));
-    connectionRow->addWidget(m_hostEdit, 1);
-    connectionRow->addWidget(m_connectButton);
-    connectionRow->addWidget(m_connectionStatusLabel);
+    connectRow->addWidget(m_connectButton);
+    connectRow->addWidget(m_connectionStatusLabel, 1);
     connect(m_connectButton, &QPushButton::clicked, this, &MainWindow::onConnectClicked);
 
     auto *outputGroup = new QGroupBox(QStringLiteral("Output"));
@@ -119,7 +121,8 @@ void MainWindow::buildUi()
     m_protectValue->hide();
 
     auto *rootLayout = new QVBoxLayout(this);
-    rootLayout->addLayout(connectionRow);
+    rootLayout->addLayout(deviceRow);
+    rootLayout->addLayout(connectRow);
     rootLayout->addWidget(outputGroup);
     rootLayout->addWidget(setGroup);
     rootLayout->addWidget(onOffGroup);

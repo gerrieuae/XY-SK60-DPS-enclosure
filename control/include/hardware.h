@@ -83,16 +83,20 @@
 #define HTTP_SERVER_PORT        (80U)
 
 /**
- * @brief BLE GATT server identity and placeholder service/characteristic UUIDs for the
- * flash-footprint measurement stub (bleStub.h/.cpp). Randomly generated, not standard
- * Bluetooth SIG UUIDs - fine for a private, non-interoperable GATT profile like this one.
+ * @brief BLE GATT server identity and service/characteristic UUIDs (see bleGatt.h for the frame
+ * formats). Randomly generated, not standard Bluetooth SIG UUIDs - fine for a private,
+ * non-interoperable GATT profile like this one. This is the canonical set an Android/desktop BLE
+ * client must match - see CLAUDE.md §14.
  */
 #define BLE_DEVICE_NAME             "XY-SK60-DPS"
 
-/** @brief Placeholder stub service UUID - replaced by the real telemetry/command service later. */
-#define BLE_STUB_SERVICE_UUID       "4fc5c114-5921-4441-a4d6-5a4898b62b8d"
+/** @brief The one BLE service exposing both characteristics below. */
+#define BLE_SERVICE_UUID            "ba90a2e6-508c-4bc3-8cc1-9c9728234bf0"
 
-/** @brief Placeholder stub characteristic UUID (read + notify) under BLE_STUB_SERVICE_UUID. */
-#define BLE_STUB_CHARACTERISTIC_UUID "8c4debb9-83ce-455a-b47c-8044b4bd52fc"
+/** @brief Read + notify: current ble_telemetry_frame_t snapshot. */
+#define BLE_TELEMETRY_CHARACTERISTIC_UUID "1fbc867f-e489-46f9-b034-9a0a131a0815"
+
+/** @brief Write-only: one ble_command_frame_t per write. */
+#define BLE_COMMAND_CHARACTERISTIC_UUID   "04df8453-c08a-442e-9d04-820cd7fbc168"
 
 #endif /* HARDWARE_H */
