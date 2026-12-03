@@ -1,9 +1,10 @@
 /**
- * app.js - Phase 3: /ws telemetry client.
+ * app.js - Phase 3/4: /ws telemetry + control client.
  *
- * Connects to the ESP32's /ws WebSocket and renders every broadcast telemetry snapshot (see
- * control/CLAUDE.md §7 for the JSON schema) into the readouts. Reconnects automatically if the
- * link drops. Controls stay disabled: sending setVSet/setISet/setOutput commands is Phase 4.
+ * Connects to the ESP32's /ws WebSocket, renders every broadcast telemetry snapshot (see
+ * control/CLAUDE.md §7 for the JSON schema) into the readouts, and sends setVSet/setISet/
+ * setOutput commands from the Set/output buttons. Reconnects automatically if the link drops;
+ * controls are disabled whenever the socket isn't open.
  */
 (function () {
   "use strict";
@@ -30,14 +31,36 @@
 
   var activeSocket = null;
   var reconnectTimerId = null;
+  var lastKnownOutputOn = false;
 
   /**
-   * @brief Disables every control until command sending exists (Phase 4).
+   * @brief Disables every control (socket not open: nothing to send to).
    */
   function disableAllControls() {
     elements.vSetApply.disabled = true;
     elements.iSetApply.disabled = true;
     elements.outputToggle.disabled = true;
+  }
+
+  /**
+   * @brief Enables every control once the socket is open.
+   */
+  function enableAllControls() {
+    elements.vSetApply.disabled = false;
+    elements.iSetApply.disabled = false;
+    elements.outputToggle.disabled = false;
+  }
+
+  /**
+   * @brief Sends one command frame (control/CLAUDE.md §7 schema) if the socket is open.
+   * @param {string} cmd   One of "setVSet", "setISet", "setOutput".
+   * @param {number|boolean} value Command payload.
+   */
+  function sendCommand(cmd, value) {
+    if (!activeSocket || activeSocket.readyState !== WebSocket.OPEN) {
+      return;
+    }
+    activeSocket.send(JSON.stringify({ cmd: cmd, value: value }));
   }
 
   /**
@@ -85,8 +108,9 @@
       elements.iSetInput.value = formatNumber(telemetry.iset, 3);
     }
 
-    elements.outputToggle.textContent = telemetry.onoff ? "ON" : "OFF";
-    elements.outputToggle.className = "btn btn-output " + (telemetry.onoff ? "btn-on" : "btn-off");
+    lastKnownOutputOn = !!telemetry.onoff;
+    elements.outputToggle.textContent = lastKnownOutputOn ? "ON" : "OFF";
+    elements.outputToggle.className = "btn btn-output " + (lastKnownOutputOn ? "btn-on" : "btn-off");
 
     if (telemetry.protect) {
       elements.protectBanner.classList.remove("hidden");
@@ -125,6 +149,7 @@
 
     activeSocket.onopen = function () {
       setLinkStatus("unknown", "Connected - waiting for telemetry…");
+      enableAllControls();
     };
 
     activeSocket.onmessage = function (event) {
@@ -139,6 +164,7 @@
 
     activeSocket.onclose = function () {
       setLinkStatus("down", "WebSocket disconnected - reconnecting…");
+      disableAllControls();
       scheduleReconnect();
     };
 
@@ -146,6 +172,16 @@
       activeSocket.close();
     };
   }
+
+  elements.vSetApply.addEventListener("click", function () {
+    sendCommand("setVSet", parseFloat(elements.vSetInput.value));
+  });
+  elements.iSetApply.addEventListener("click", function () {
+    sendCommand("setISet", parseFloat(elements.iSetInput.value));
+  });
+  elements.outputToggle.addEventListener("click", function () {
+    sendCommand("setOutput", !lastKnownOutputOn);
+  });
 
   disableAllControls();
   connectWebSocket();

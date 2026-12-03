@@ -7,6 +7,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <ESPAsyncWebServer.h>
+#include <string.h>
 
 #include "gprintf.h"
 #include "hardware.h"
@@ -57,24 +58,55 @@ static size_t buildTelemetrySnapshot(char *buffer, size_t bufferSize)
 }
 
 /**
+ * @brief Parses one command frame ({"cmd":"setVSet"|"setISet"|"setOutput","value":...}, see
+ * CLAUDE.md §7) and dispatches it into the Modbus write queue. Unknown/malformed frames are
+ * silently ignored - clients are untrusted input, never a reason to crash or log spam.
+ *
+ * @param[in] data Raw command frame bytes (not null-terminated).
+ * @param[in] len  Length of data in bytes.
+ */
+static void handleCommandFrame(const uint8_t *data, size_t len)
+{
+    JsonDocument doc;
+
+    if (deserializeJson(doc, (const char *)data, len) != DeserializationError::Ok)
+    {
+        return;
+    }
+
+    const char *cmd = doc["cmd"] | "";
+
+    if (strcmp(cmd, "setVSet") == 0)
+    {
+        (void)psuModbusSetVoltage(doc["value"] | 0.0f);
+    }
+    else if (strcmp(cmd, "setISet") == 0)
+    {
+        (void)psuModbusSetCurrent(doc["value"] | 0.0f);
+    }
+    else if (strcmp(cmd, "setOutput") == 0)
+    {
+        (void)psuModbusSetOutput(doc["value"] | false);
+    }
+}
+
+/**
  * @brief AsyncWebSocket event callback for the /ws endpoint: sends a fresh snapshot to any
- * newly-connected client immediately (so it is never blank), and logs connect/disconnect/error
- * for visibility with multiple simultaneous clients.
+ * newly-connected client immediately (so it is never blank), parses control commands from
+ * WS_EVT_DATA, and logs connect/disconnect/error for visibility with multiple simultaneous
+ * clients.
  *
  * @param[in] server Owning WebSocket (unused).
  * @param[in] client The client the event concerns.
  * @param[in] type   Event kind.
- * @param[in] arg    Event-specific argument (unused here).
- * @param[in] data   Event-specific payload (unused here; Phase 4 parses WS_EVT_DATA).
- * @param[in] len    Length of data (unused here).
+ * @param[in] arg    Event-specific argument: an AwsFrameInfo* for WS_EVT_DATA.
+ * @param[in] data   Event-specific payload: the frame bytes for WS_EVT_DATA.
+ * @param[in] len    Length of data.
  */
 static void onTelemetryWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
                                 AwsEventType type, void *arg, uint8_t *data, size_t len)
 {
     (void)server;
-    (void)arg;
-    (void)data;
-    (void)len;
 
     switch (type)
     {
@@ -98,8 +130,18 @@ static void onTelemetryWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *cli
             break;
 
         case WS_EVT_DATA:
-            /* Control commands (setVSet/setISet/setOutput) are parsed starting Phase 4. */
+        {
+            AwsFrameInfo *frameInfo = (AwsFrameInfo *)arg;
+
+            /* Only handle a complete, unfragmented text frame - a command is always small
+             * enough to arrive in one frame, so a fragmented one is malformed input. */
+            if ((frameInfo != NULL) && frameInfo->final && (frameInfo->index == 0U) &&
+                (frameInfo->len == len) && (frameInfo->opcode == WS_TEXT))
+            {
+                handleCommandFrame(data, len);
+            }
             break;
+        }
 
         case WS_EVT_ERROR:
             gDBG("WebSocket client #%u error\n", (unsigned)client->id());

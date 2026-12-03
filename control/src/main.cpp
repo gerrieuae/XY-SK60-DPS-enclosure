@@ -1,9 +1,10 @@
 /**
  * @file main.cpp
- * @brief Phase 0-3 bench build: WiFi STA + static web UI (Phase 2) now broadcasting live PSU
- * telemetry over the /ws WebSocket (Phase 3), plus the Modbus master/PSU poll state machine
- * (Phase 0/1) still also logging over gDBG. The web UI can display live readings but cannot yet
- * send commands - that is the Phase 4 work (see control/CLAUDE.md §10 roadmap).
+ * @brief Phase 0-4 bench build: WiFi STA + static web UI (Phase 2) broadcasting live PSU
+ * telemetry over the /ws WebSocket (Phase 3) and accepting setVSet/setISet/setOutput control
+ * commands back over the same socket (Phase 4), on top of the Modbus master/PSU poll state
+ * machine (Phase 0/1) which also logs over gDBG. A NimBLE GATT stub (bleStub) is running too,
+ * purely to measure flash/RAM footprint ahead of the real BLE feature.
  */
 #include <Arduino.h>
 
