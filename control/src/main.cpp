@@ -7,6 +7,7 @@
  */
 #include <Arduino.h>
 
+#include "bleStub.h"
 #include "gprintf.h"
 #include "hardware.h"
 #include "psuModbus.h"
@@ -55,6 +56,7 @@ void setup(void)
     (void)wifiStaInit();
     (void)webServerInit();
     (void)wsTelemetryInit();
+    (void)bleStubInit();
 }
 
 void loop(void)

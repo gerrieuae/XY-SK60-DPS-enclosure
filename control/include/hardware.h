@@ -82,4 +82,17 @@
 /** @brief TCP port the HTTP/WebSocket server listens on. */
 #define HTTP_SERVER_PORT        (80U)
 
+/**
+ * @brief BLE GATT server identity and placeholder service/characteristic UUIDs for the
+ * flash-footprint measurement stub (bleStub.h/.cpp). Randomly generated, not standard
+ * Bluetooth SIG UUIDs - fine for a private, non-interoperable GATT profile like this one.
+ */
+#define BLE_DEVICE_NAME             "XY-SK60-DPS"
+
+/** @brief Placeholder stub service UUID - replaced by the real telemetry/command service later. */
+#define BLE_STUB_SERVICE_UUID       "4fc5c114-5921-4441-a4d6-5a4898b62b8d"
+
+/** @brief Placeholder stub characteristic UUID (read + notify) under BLE_STUB_SERVICE_UUID. */
+#define BLE_STUB_CHARACTERISTIC_UUID "8c4debb9-83ce-455a-b47c-8044b4bd52fc"
+
 #endif /* HARDWARE_H */
