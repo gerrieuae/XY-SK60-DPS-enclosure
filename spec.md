@@ -145,8 +145,8 @@ All slots are **2 mm wide** (`slot_w`; a 2.5 mm test probe cannot enter) on a 4 
 | 3 | **Mains rocker switch** KCD1-101: 15 × 21 flange, 12.9 × 18.8 × 13.2 body, 19.2 × 13 cut-out (datasheet) | `Rocker_Switch_KCD1-101.sc` (`Rocker_Switch_15x21.sc` and the older `Rocker_Switch.sc` are kept but unused) | Front, right of the display; switches the mains |
 | 4 | **Schurter KM00.1205.11**: C14 inlet with fuse holder and switch | `C14_Schurter_KM00-1205-11.sc` (from the vendor STEP) | Rear right, horizontal, its switch on the right seen from the front |
 | 5 | **ST-351B 4 mm banana sockets** × 3 (black / green / red, left to right). Own model: front cap Ø11.3 × 2.5 with a Ø7.5 nozzle (measured) through the Ø8 panel hole, rear piece Ø11.3 × 4.4 (Ø7.5 bore) behind the panel, metal with Ø7 collar, Ø5.2 thread reaching 14 mm behind the panel inner face (`in_len`, measured) and solder lug | `Banana_4mm_Black/Red/Green.sc` (the vendor-STEP `Banana_ST351B_*.sc` were dropped because their metal body is an open shell; they remain in git history) | Front, under the display, row centred on the box (`ban_x` = 0), 25 mm pitch (`ban_pitch`) so the labels have room |
-| 6 | **Pelonis C5010H05BPLP1b-7** fan: 50 × 50 × 10, 5 V, 0.27 A, 13.6 CFM | from `stepFiles/DC5010_7.stp` | Under the lid, centre (0.5, −2.5), blowing upward, over the transformer |
-| 7 | **LM2596HV buck module** (for the fan's 5 V) | from `stepFiles/LM2596_DC-DC_CONVERTER.STEP` | Rear wall inside, left of the IEC inlet, vertical; input at the bottom, output at the top |
+| 6 | **50 × 50 × 10 fan**, 5 V, 12 V or 24 V (the build uses a 24 V fan run at 18 V). Modelled from the Pelonis C5010H05BPLP1b-7 (5 V, 0.27 A, 13.6 CFM), the same size | from `stepFiles/DC5010_7.stp` | Under the lid, centre (0.5, −2.5), blowing upward, over the transformer |
+| 7 | **LM2596HV buck module** (36 V in, set to the fan voltage) | from `stepFiles/LM2596_DC-DC_CONVERTER.STEP` | Rear wall inside, left of the IEC inlet, vertical; input at the bottom, output at the top |
 
 ### 3.1 AC-DC2416 (measured 2026-10-31, heights above the top of the 1.6 mm PCB)
 | Property | Value |
@@ -177,12 +177,12 @@ All slots are **2 mm wide** (`slot_w`; a 2.5 mm test probe cannot enter) on a 4 
 Mains ─► IEC C14 (fuse + switch) ─► front rocker ─► AC-DC2416 AC in
                        PE ─────────────────────────────► green banana ⏚ (and PSU earth, if it has one)
 AC-DC2416 DC out (36 V) ─┬─► XY-SK60 VIN+ / VIN−
-                         └─► LM2596HV in ─► 5.0 V ─► fan (wires fixed, routed along the top)
+                         └─► LM2596HV in ─► fan voltage (≤ fan rating, e.g. 18 V for a 24 V fan) ─► fan (wires fixed, routed along the top)
 XY-SK60 OUT+ / OUT− ─► red (+) / black (−) bananas
 ```
 
 - The front rocker switches the **mains**. The IEC module's own switch on the back also works.
-- **Set the LM2596HV to 5.0 V before connecting the fan.** The standard LM2596 is rated only to 40 V input, which is too close to 36 V; use the HV (60 V) version.
+- **Set the LM2596HV output before connecting the fan:** no higher than the fan's rated voltage, and lower for a quieter fan (a 24 V fan at 18 V is slower but very quiet). The XY-SK60's fan output is not used: it measured only about 3 V. The standard LM2596 is rated only to 40 V input, which is too close to 36 V; use the HV (60 V) version.
 - The mains, the DC and the fan-converter input wires all cross the split at Z 23. Leave enough slack to open the case.
 - Treat the inside as live when plugged in: the PSU is open-frame. Keep ≥ 6 mm between mains parts and the DC wiring.
 
@@ -273,7 +273,7 @@ The enclosure is driven by the parameters below (SolidCraft → Parameters). The
 | 5 | Print the clip test box (`clipTest.sc`, §2.3a) with the stronger 10-clip layout; tune the hook and arm for PETG or ASA | ⏳ |
 | 5b | Check the rear clip at X 25 (now 2.4 mm thick, 10 wide, Z 11–33) against the AC wires at the PSU's rear right; if they touch, move it with `clip_x_rear` | ⏳ |
 | 5a | Print the insert test (`insertTest.sc`, §2.3b); set `psu_boss_hole` / `lm_boss_hole` to the hole that holds best: Ø4.2 (2026-11-08) | ✅ |
-| 6 | Use the XY-SK60 temperature probe (on the PSU heatsink?) and its fan output | ⏳ |
+| 6 | Use the XY-SK60 temperature probe (on the PSU heatsink?). Its fan output gives only about 3 V (measured), so the fan runs from the LM2596HV instead (2026-12-04) | ⏳ |
 | 7 | Layout, size, split, clips, vents, fan and fan supply | ✅ |
 
 ---
@@ -311,3 +311,4 @@ The enclosure is driven by the parameters below (SolidCraft → Parameters). The
 | 2026-11-08 | IEC: the all-round thinning replaced by four pockets at the latches only (10 wide at the 8 mm latches toward the rocker, 8 wide at the 5.6 mm ones), so the wall keeps its 2.5 mm against plug torque. Posts added for a smaller buck module (23.5 × 43.5, holes 30 × 15.8) beside the old LM2596 posts, which stay |
 | 2026-11-15 | IEC latch pockets 0.5 mm wider per side after the test print (the inlet was still tight): `iec_latch_w1` 10 → 11, `iec_latch_w2` 8 → 9, centres unchanged (+16.3 / −11.3). `Enclosure_Top.3mf` re-exported |
 | 2026-11-15 | IEC latch pockets moved 1.45 mm to −X (seen from the front), both pairs together: `iec_latch_x1` 16.3 → 14.85, `iec_latch_x2` −11.3 → −12.75, so the wide pockets end 3.5 mm from the cut-out edge (was 2.05) |
+| 2026-12-04 | Fan supply: the XY-SK60 fan output measured only about 3 V, so it is not used. The LM2596HV runs from the 36 V supply and is set to suit a 5 V, 12 V or 24 V fan; the build uses a 24 V fan at 18 V (slower, very quiet). No geometry change |

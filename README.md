@@ -1,7 +1,7 @@
 # 36 V Bench Power Supply Enclosure
 
 A 3D-printed enclosure for a 36 V / 5 A bench power supply, modelled in SolidCraft.
-Inside: an AC-DC2416 open-frame supply, an XY-SK60 controller with display, a front mains rocker switch, a Schurter C14 inlet with fuse and switch, three 4 mm banana sockets, and a 5 V fan powered by an LM2596HV buck module.
+Inside: an AC-DC2416 open-frame supply, an XY-SK60 controller with display, a front mains rocker switch, a Schurter C14 inlet with fuse and switch, three 4 mm banana sockets, and a 50 mm fan (5 V, 12 V or 24 V) powered from the 36 V supply by an LM2596HV buck module.
 
 **Size:** 120 × 150 × 85 mm. It prints in two halves that snap together with 10 clips and need no screws.
 
@@ -56,7 +56,7 @@ Test prints, to run before the full enclosure:
 ## Assembly notes
 
 - **Fan buck module:** posts for both the original LM2596 board (48 × 23) and the smaller one (23.5 × 43.5, holes 30 × 15.8) are on the rear wall; use whichever you have.
-- **Fan supply:** set the LM2596HV output to **5.0 V** before connecting the fan.
+- **Fan supply:** the fan does not use the XY-SK60's own fan output, which measured only about 3 V. The LM2596HV takes its input from the AC-DC2416's 36 V output instead, so a 5 V, 12 V or 24 V fan works. Set the LM2596HV output before connecting the fan: no higher than the fan's rated voltage, and lower for a quieter fan. I run a 24 V fan at 18 V: slower, but very quiet.
 - **IEC inlet:** the Schurter KM00 latches are made for a 1.0 mm panel, so the rear wall is thinned to 1.0 mm from the inside at the four latches only (the rest stays 2.5 mm against plug torque). Push the inlet in from the outside until the latches click.
 - **Mains switching:** the front rocker switches the mains, and the IEC module's switch on the back also works.
 - **Earth:** bond the green ⏚ banana to mains earth (PE).
@@ -67,6 +67,19 @@ Test prints, to run before the full enclosure:
 
 - **Parameters:** open `PSU_Enclosure_120x85.sc` in SolidCraft. The main parameters (`enc_w`, `enc_d`, `enc_h`, `ctl_z`, `slot_bridge`, …) are listed in [spec.md §7](spec.md#7-parameters-main-ones-in-psu_enclosure_120x85sc).
 - **Changing the box size:** change `enc_w`, `enc_d`, `enc_h` (and `split_z`, `wall`, `corner_r` if needed). The shell, lip, groove, seam, clips, vents, feet and standoffs follow. The imported components (PSU, controller, rocker, IEC inlet, bananas, fan, LM2596) are placed by fixed transforms, so move them to the new walls by hand afterwards (see [spec.md §7](spec.md#7-parameters-psu_enclosure_120x85sc)).
+
+## Roadmap: remote control
+
+1. **ESP32-WROOM controller with web page control** (underway). The code is written; testing waits for the connector harness.
+2. **Qt controller**, the same control from a Qt application (underway). The code is written; testing waits for the connector harness.
+3. **BLE with Android control** (future).
+
+The harness uses JST ZH connectors (1.5 mm pitch) with pre-crimped leads, so no JST crimp tool is needed. The parts are on order (see `DPS_XY_60_harness.txt`):
+
+| Part | Manufacturer part no. | RS stock no. |
+|---|---|---|
+| JST ZH female housing, 4-way, 1 row, straight | ZHR-4 | 820-1655 |
+| JST ZH pre-crimped lead, contact both ends, 300 mm | 01SZHSZH-30L-300 | 820-1649 |
 
 ## Credits
 
