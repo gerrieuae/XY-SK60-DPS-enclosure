@@ -72,7 +72,7 @@ Test prints, to run before the full enclosure:
 
 1. **ESP32-WROOM controller with web page control** (underway). The code is written; testing waits for the connector harness.
 2. **Qt controller**, the same control from a Qt application (underway). The code is written; testing waits for the connector harness.
-3. **BLE with Android control** (future).
+3. **BLE with Android control.** The ESP32 code already has a BLE GATT service; testing waits for the connector harness. The Android app is a long-term plan.
 
 The harness uses JST ZH connectors (1.5 mm pitch) with pre-crimped leads, so no JST crimp tool is needed. The parts are on order (see `DPS_XY_60_harness.txt`):
 
