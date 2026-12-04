@@ -7,6 +7,10 @@ Inside: an AC-DC2416 open-frame supply, an XY-SK60 controller with display, a fr
 
 The full design specification is in **[spec.md](spec.md)**: dimensions, positions, wiring, clearances and open items.
 
+![The finished build: printed in grey and light blue, display showing 12.03 V, test leads in the POS and NEG sockets](pictures/photo.jpg)
+
+CAD renders:
+
 ![Assembled enclosure: XY-SK60 display, MAINS rocker and the NEG / EARTH / POS banana sockets on the front](pictures/DPS_iso.jpg)
 
 | Inside | Top half (lid down) | Bottom half |
