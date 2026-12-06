@@ -1,0 +1,8 @@
+Makefile
+*.o
+moc_*.cpp
+qrc_*.cpp
+moc_predefs.h
+.qmake.stash
+DPS_UART
+build/
