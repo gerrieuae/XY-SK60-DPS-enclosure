@@ -30,6 +30,7 @@ typedef enum
     MODBUS_RESULT_TIMEOUT,      /**< No valid response within the retry budget. */
     MODBUS_RESULT_CRC_ERROR,    /**< Response received but its CRC did not match. */
     MODBUS_RESULT_EXCEPTION,    /**< Slave returned a Modbus exception response. */
+    MODBUS_RESULT_WRITE_ECHO_MISMATCH, /**< Write ack's echoed address/value did not match what was sent. */
     MODBUS_RESULT_BUSY,         /**< Rejected: another transaction was already in flight. */
     MODBUS_RESULT_BAD_ARGS      /**< Rejected: register count out of range. */
 } modbus_result_t;

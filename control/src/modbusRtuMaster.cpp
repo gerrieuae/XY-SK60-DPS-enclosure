@@ -56,6 +56,9 @@ typedef struct
     uint8_t pendingFunctionCode;
     uint8_t pendingNumRegs; /**< 0 for writes; register count for reads. */
 
+    uint16_t pendingWriteAddr;         /**< Write only: register address just sent, to check the echo. */
+    uint16_t pendingWriteValueOrCount; /**< Write only: FC06's value, or FC10's register count, to check the echo. */
+
     modbusRtuMasterCallback_t callback;
     void *userContext;
 } modbusMasterContext_t;
@@ -158,6 +161,10 @@ static uint8_t transmitRequestFrame(uint8_t frameLengthWithoutCrc)
  * @param[in] numRegsForRead        Register count for a pending read (0 for writes).
  * @param[in] slaveAddr             Target slave address, echoed back in the response.
  * @param[in] functionCode          Function code of the request just sent.
+ * @param[in] writeRegAddr          Write only: register address just sent, to check the echo
+ *                                   against (ignored for a read: numRegsForRead > 0).
+ * @param[in] writeValueOrCount     Write only: FC06's value or FC10's register count, to check
+ *                                   the echo against (ignored for a read).
  * @param[in] callback              Caller's completion callback (may be NULL).
  * @param[in] userContext           Opaque pointer forwarded to callback.
  */
@@ -165,6 +172,8 @@ static void armAwaitResponse(uint8_t successResponseLength,
                               uint8_t numRegsForRead,
                               uint8_t slaveAddr,
                               uint8_t functionCode,
+                              uint16_t writeRegAddr,
+                              uint16_t writeValueOrCount,
                               modbusRtuMasterCallback_t callback,
                               void *userContext)
 {
@@ -177,6 +186,8 @@ static void armAwaitResponse(uint8_t successResponseLength,
     gModbusCtx.targetSlaveAddr = slaveAddr;
     gModbusCtx.pendingFunctionCode = functionCode;
     gModbusCtx.pendingNumRegs = numRegsForRead;
+    gModbusCtx.pendingWriteAddr = writeRegAddr;
+    gModbusCtx.pendingWriteValueOrCount = writeValueOrCount;
     gModbusCtx.callback = callback;
     gModbusCtx.userContext = userContext;
 }
@@ -274,6 +285,25 @@ static void processCompleteResponse(void)
     }
     else
     {
+        /* FC06 echoes back the register address and value it wrote; FC10 echoes the start
+         * address and register count (not the values). Either way, bytes 2-3 and 4-5 of the
+         * ack must match what was sent, or the slave acted on a different write than ours. */
+        uint16_t echoedAddr = (uint16_t)(((uint16_t)gModbusCtx.responseBuffer[2] << 8) |
+                                          (uint16_t)gModbusCtx.responseBuffer[3]);
+        uint16_t echoedValueOrCount = (uint16_t)(((uint16_t)gModbusCtx.responseBuffer[4] << 8) |
+                                                   (uint16_t)gModbusCtx.responseBuffer[5]);
+
+        if ((echoedAddr != gModbusCtx.pendingWriteAddr) ||
+            (echoedValueOrCount != gModbusCtx.pendingWriteValueOrCount))
+        {
+            gPSU("Modbus write echo mismatch from slave %u (func 0x%02X): sent 0x%04X=0x%04X, "
+                 "echoed 0x%04X=0x%04X\n",
+                 (unsigned)gModbusCtx.targetSlaveAddr, (unsigned)gModbusCtx.pendingFunctionCode,
+                 (unsigned)gModbusCtx.pendingWriteAddr, (unsigned)gModbusCtx.pendingWriteValueOrCount,
+                 (unsigned)echoedAddr, (unsigned)echoedValueOrCount);
+            finishTransaction(MODBUS_RESULT_WRITE_ECHO_MISMATCH, NULL, 0U);
+            return;
+        }
         finishTransaction(MODBUS_RESULT_SUCCESS, NULL, 0U);
     }
 }
@@ -380,7 +410,7 @@ bool modbusRtuMasterReadHoldingRegs(uint8_t slaveAddr,
 
     successResponseLength = (uint8_t)(3U + ((uint16_t)numRegs * 2U) + 2U);
     armAwaitResponse(successResponseLength, numRegs, slaveAddr, MODBUS_FC_READ_HOLDING_REGS,
-                      callback, userContext);
+                      0U, 0U, callback, userContext);
     return true;
 }
 
@@ -404,7 +434,8 @@ bool modbusRtuMasterWriteSingleReg(uint8_t slaveAddr,
 
     gModbusCtx.requestFrameLength = transmitRequestFrame(6U);
 
-    armAwaitResponse(8U, 0U, slaveAddr, MODBUS_FC_WRITE_SINGLE_REG, callback, userContext);
+    armAwaitResponse(8U, 0U, slaveAddr, MODBUS_FC_WRITE_SINGLE_REG, regAddr, value,
+                      callback, userContext);
     return true;
 }
 
@@ -447,6 +478,7 @@ bool modbusRtuMasterWriteMultipleRegs(uint8_t slaveAddr,
     frameLengthWithoutCrc = (uint8_t)(7U + byteCount);
     gModbusCtx.requestFrameLength = transmitRequestFrame(frameLengthWithoutCrc);
 
-    armAwaitResponse(8U, 0U, slaveAddr, MODBUS_FC_WRITE_MULTIPLE_REGS, callback, userContext);
+    armAwaitResponse(8U, 0U, slaveAddr, MODBUS_FC_WRITE_MULTIPLE_REGS, startReg, (uint16_t)numRegs,
+                      callback, userContext);
     return true;
 }
