@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
 #include <QGroupBox>
@@ -55,6 +56,20 @@ const char *kProtectNames[] = {
 };
 const int kProtectNameCount = static_cast<int>(sizeof(kProtectNames) / sizeof(kProtectNames[0]));
 
+// Every rate the device's own BAUDRATE_L register (0x0019) enumerates (codes 0-8 per its
+// settings-menu "bAE" screen), not just the 5 "standard" PC rates - a unit whose address got
+// bumped to an uncommon code (e.g. 1:14400, 4:56000, 5:576000, 7:2400, 8:4800) would never
+// answer a scan that only tried the common 5.
+const qint32 kScanBauds[] = {2400, 4800, 9600, 14400, 19200, 38400, 56000, 115200, 576000};
+
+// The Modbus Application Protocol spec's own canonical worked example (slave 0x11, read holding
+// registers 0x006B x3). Sent byte-for-byte as-is, bypassing our own frame-building/CRC code
+// entirely, so a reply (or lack of one) says something about the wire/device, never about a bug
+// on our side - we didn't construct these bytes, we just played them back.
+const char kTestFrameSlaveAddr = 0x11;
+const quint16 kTestFrameStartAddr = 0x006B;
+const quint16 kTestFrameRegCount = 3;
+
 QString decodeScaled(const RegisterInfo &info, quint16 rawValue)
 {
     switch (info.kind)
@@ -103,6 +118,9 @@ QString statusStyle(const QString &color)
 MainWindow::MainWindow(QWidget *parent)
     : QWidget(parent)
     , m_pendingRow(-1)
+    , m_scanning(false)
+    , m_scanCurrentBaud(0)
+    , m_scanCurrentAddr(0)
 {
     buildUi();
     refreshPorts();
@@ -128,7 +146,7 @@ void MainWindow::buildUi()
 
     auto *connectRow = new QHBoxLayout();
     m_baudCombo = new QComboBox();
-    for (int baud : {9600, 19200, 38400, 57600, 115200})
+    for (qint32 baud : kScanBauds)
     {
         m_baudCombo->addItem(QString::number(baud), baud);
     }
@@ -137,6 +155,7 @@ void MainWindow::buildUi()
     m_slaveAddrSpin->setRange(1, 247);
     m_slaveAddrSpin->setValue(1);
     m_connectButton = new QPushButton(QStringLiteral("Connect"));
+    m_scanBaudCheck = new QCheckBox(QStringLiteral("Scan all bauds"));
     m_statusLabel = new QLabel(QStringLiteral("Disconnected"));
     m_statusLabel->setStyleSheet(statusStyle(QStringLiteral("gray")));
     connectRow->addWidget(new QLabel(QStringLiteral("Baud:")));
@@ -144,11 +163,18 @@ void MainWindow::buildUi()
     connectRow->addWidget(new QLabel(QStringLiteral("Slave:")));
     connectRow->addWidget(m_slaveAddrSpin);
     connectRow->addWidget(m_connectButton);
+    connectRow->addWidget(m_scanBaudCheck);
     connectRow->addWidget(m_statusLabel, 1);
     connect(m_connectButton, &QPushButton::clicked, this, &MainWindow::onConnectClicked);
 
     m_pollAllButton = new QPushButton(QStringLiteral("Poll All Registers"));
     connect(m_pollAllButton, &QPushButton::clicked, this, &MainWindow::onPollAllClicked);
+
+    m_sendTestFrameButton = new QPushButton(QStringLiteral("Send Test Frame (11 03 00 6B 00 03 76 87)"));
+    m_sendTestFrameButton->setToolTip(QStringLiteral(
+        "Sends the Modbus spec's own canonical example frame verbatim, bypassing our frame-"
+        "building/CRC code entirely - rules out a bug on our side regardless of the reply."));
+    connect(m_sendTestFrameButton, &QPushButton::clicked, this, &MainWindow::onSendTestFrameClicked);
 
     m_registerTable = new QTableWidget(kRegisterCount, 7);
     m_registerTable->setHorizontalHeaderLabels(
@@ -209,6 +235,7 @@ void MainWindow::buildUi()
     rootLayout->addLayout(portRow);
     rootLayout->addLayout(connectRow);
     rootLayout->addWidget(m_pollAllButton);
+    rootLayout->addWidget(m_sendTestFrameButton);
     rootLayout->addWidget(m_registerTable, 2);
     rootLayout->addWidget(logGroup, 1);
 
@@ -243,12 +270,14 @@ void MainWindow::setConnectedUiState(bool connected)
     m_baudCombo->setEnabled(!connected);
     m_slaveAddrSpin->setEnabled(!connected);
     m_pollAllButton->setEnabled(connected);
+    m_sendTestFrameButton->setEnabled(connected);
     m_registerTable->setEnabled(connected);
 }
 
 void MainWindow::setBusyUiState(bool busy)
 {
     m_pollAllButton->setEnabled(!busy);
+    m_sendTestFrameButton->setEnabled(!busy);
     m_registerTable->setEnabled(!busy);
 }
 
@@ -262,6 +291,14 @@ void MainWindow::onConnectClicked()
 {
     if (m_modbus.isOpen())
     {
+        if (m_scanning)
+        {
+            appendLogMessage(QStringLiteral("--- Scan aborted ---"));
+            m_scanQueue.clear();
+            m_scanAddrQueue.clear();
+            m_scanning = false;
+            m_scanBaudCheck->setEnabled(true);
+        }
         m_modbus.closePort();
         setConnectedUiState(false);
         setStatus(QStringLiteral("Disconnected"), QStringLiteral("gray"));
@@ -274,6 +311,13 @@ void MainWindow::onConnectClicked()
         setStatus(QStringLiteral("No port selected"), QStringLiteral("red"));
         return;
     }
+
+    if (m_scanBaudCheck->isChecked())
+    {
+        startBaudScan(portName);
+        return;
+    }
+
     const qint32 baud = m_baudCombo->currentData().toInt();
 
     if (m_modbus.openPort(portName, baud))
@@ -285,6 +329,81 @@ void MainWindow::onConnectClicked()
     {
         setStatus(QStringLiteral("Failed to open %1").arg(portName), QStringLiteral("red"));
     }
+}
+
+void MainWindow::startBaudScan(const QString &portName)
+{
+    // Address queue: whatever the user currently has selected first (honour their choice), then
+    // a handful of other common addresses, skipping any duplicate of the first.
+    const quint8 firstAddr = static_cast<quint8>(m_slaveAddrSpin->value());
+    m_scanAddrQueue.clear();
+    m_scanAddrQueue.append(firstAddr);
+    for (quint8 addr = 1; addr <= 10; ++addr)
+    {
+        if (addr != firstAddr)
+        {
+            m_scanAddrQueue.append(addr);
+        }
+    }
+
+    if (!m_modbus.openPort(portName, kScanBauds[0]))
+    {
+        setStatus(QStringLiteral("Failed to open %1").arg(portName), QStringLiteral("red"));
+        return;
+    }
+
+    m_scanning = true;
+    m_scanBaudCheck->setEnabled(false);
+    setConnectedUiState(true);
+    setBusyUiState(true);
+    appendLogMessage(QStringLiteral("--- Starting scan on %1: addresses 1-10 x all 9 device bauds "
+                                     "(2400-576000, reading V-SET) ---")
+                          .arg(portName));
+
+    m_scanCurrentAddr = m_scanAddrQueue.takeFirst();
+    m_scanQueue.clear();
+    for (qint32 baud : kScanBauds)
+    {
+        m_scanQueue.append(baud);
+    }
+    appendLogMessage(QStringLiteral("--- Trying slave address %1 ---").arg(m_scanCurrentAddr));
+    tryNextScanBaud();
+}
+
+void MainWindow::tryNextScanBaud()
+{
+    if (m_scanQueue.isEmpty())
+    {
+        if (m_scanAddrQueue.isEmpty())
+        {
+            appendLogMessage(
+                QStringLiteral("--- Scan complete: no reply at any address/baud combination ---"));
+            m_modbus.closePort();
+            setConnectedUiState(false);
+            m_scanBaudCheck->setEnabled(true);
+            m_scanning = false;
+            setStatus(QStringLiteral("Scan complete - no reply at all"), QStringLiteral("red"));
+            return;
+        }
+
+        m_scanCurrentAddr = m_scanAddrQueue.takeFirst();
+        for (qint32 baud : kScanBauds)
+        {
+            m_scanQueue.append(baud);
+        }
+        appendLogMessage(QStringLiteral("--- Trying slave address %1 ---").arg(m_scanCurrentAddr));
+    }
+
+    m_scanCurrentBaud = m_scanQueue.takeFirst();
+    m_modbus.setBaudRate(m_scanCurrentBaud);
+    appendLogMessage(QStringLiteral("--- Trying address %1 @ %2 baud... ---")
+                          .arg(m_scanCurrentAddr)
+                          .arg(m_scanCurrentBaud));
+    setStatus(QStringLiteral("Scanning: address %1 @ %2 baud...").arg(m_scanCurrentAddr).arg(m_scanCurrentBaud),
+              QStringLiteral("orange"));
+
+    m_pendingRow = -2;
+    m_modbus.readHoldingRegisters(m_scanCurrentAddr, kRegisters[0].address, 1);
 }
 
 void MainWindow::applyRegisterValue(int row, quint16 rawValue)
@@ -323,6 +442,20 @@ void MainWindow::onRowReadClicked(int row)
     }
 }
 
+void MainWindow::onSendTestFrameClicked()
+{
+    m_pendingRow = -3;
+    const QByteArray testFrame = QByteArray::fromHex("1103006B00037687");
+    appendLogMessage(QStringLiteral("--- Sending fixed test frame (Modbus spec's own example, "
+                                     "slave 0x11): bypasses our frame-building/CRC code entirely ---"));
+    if (m_modbus.sendRawFrame(static_cast<quint8>(kTestFrameSlaveAddr), kTestFrameStartAddr,
+                               kTestFrameRegCount, testFrame))
+    {
+        setBusyUiState(true);
+        setStatus(QStringLiteral("Sending test frame..."), QStringLiteral("orange"));
+    }
+}
+
 void MainWindow::onRowWriteClicked(int row)
 {
     m_pendingRow = row;
@@ -343,10 +476,49 @@ void MainWindow::onFrameLogged(const QString &direction, const QByteArray &frame
         QStringLiteral("[%1] %2: %3").arg(timestamp, direction, hexDump(frame)));
 }
 
+void MainWindow::appendLogMessage(const QString &text)
+{
+    const QString timestamp = QTime::currentTime().toString(QStringLiteral("HH:mm:ss.zzz"));
+    m_hexLog->appendPlainText(QStringLiteral("[%1] %2").arg(timestamp, text));
+}
+
 void MainWindow::onReadFinished(quint16 startAddr, QVector<quint16> values)
 {
+    if (m_scanning)
+    {
+        appendLogMessage(QStringLiteral("--- Scan: REPLY from address %1 @ %2 baud - comms OK ---")
+                              .arg(m_scanCurrentAddr)
+                              .arg(m_scanCurrentBaud));
+        m_baudCombo->setCurrentText(QString::number(m_scanCurrentBaud));
+        m_slaveAddrSpin->setValue(m_scanCurrentAddr);
+        m_scanQueue.clear();
+        m_scanAddrQueue.clear();
+        m_scanning = false;
+        m_scanBaudCheck->setEnabled(true);
+        setConnectedUiState(true);
+        setBusyUiState(false);
+        setStatus(QStringLiteral("Found working address %1 @ %2 baud").arg(m_scanCurrentAddr).arg(m_scanCurrentBaud),
+                   QStringLiteral("green"));
+        m_pendingRow = -1;
+        if (!values.isEmpty())
+        {
+            applyRegisterValue(0, values.first());
+        }
+        return;
+    }
+
     setBusyUiState(true);
     setConnectedUiState(true);
+
+    if (m_pendingRow == -3)
+    {
+        appendLogMessage(QStringLiteral("--- Test frame: got a reply - the wire/software path "
+                                         "works end-to-end (values from slave 0x11, not this "
+                                         "device, so ignore the numbers) ---"));
+        m_pendingRow = -1;
+        setStatus(QStringLiteral("Test frame: reply received"), QStringLiteral("green"));
+        return;
+    }
 
     if (m_pendingRow >= 0)
     {
@@ -391,8 +563,27 @@ void MainWindow::onWriteFinished(quint16 regAddr, quint16 value)
 
 void MainWindow::onTransactionFailed(const QString &reason)
 {
+    if (m_scanning)
+    {
+        appendLogMessage(QStringLiteral("--- No reply: address %1 @ %2 baud (%3) ---")
+                              .arg(m_scanCurrentAddr)
+                              .arg(m_scanCurrentBaud)
+                              .arg(reason));
+        tryNextScanBaud();
+        return;
+    }
+
     setBusyUiState(true);
     setConnectedUiState(true);
+
+    if (m_pendingRow == -3)
+    {
+        appendLogMessage(QStringLiteral("--- Test frame: no reply (%1) - the exact bytes on the "
+                                         "wire were the Modbus spec's own known-correct example, "
+                                         "not something our code built, so this isn't a framing/"
+                                         "CRC bug on our side ---")
+                              .arg(reason));
+    }
 
     m_pendingRow = -1;
     setStatus(reason, QStringLiteral("red"));

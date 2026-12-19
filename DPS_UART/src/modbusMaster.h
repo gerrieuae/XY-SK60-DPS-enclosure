@@ -26,6 +26,10 @@ public:
     bool isOpen() const;
     bool isBusy() const;
 
+    // Changes the baud rate of an already-open port in place (no close/reopen), so a baud scan
+    // can retry at each rate without losing the open file handle. Returns false if not open.
+    bool setBaudRate(qint32 baudRate);
+
     // Starts a 0x03 transaction; count must be in [1, 125]. Returns false (nothing sent) if the
     // port isn't open, a transaction is already in flight, or count is out of range.
     bool readHoldingRegisters(quint8 slaveAddr, quint16 startAddr, quint16 count);
@@ -33,6 +37,15 @@ public:
     // Starts a 0x06 transaction. Returns false (nothing sent) if the port isn't open or a
     // transaction is already in flight.
     bool writeSingleRegister(quint8 slaveAddr, quint16 regAddr, quint16 value);
+
+    // Writes rawFrame verbatim (already including its own CRC) instead of building one from
+    // scratch, then arms the normal response-matching/timeout machinery as if it were a 0x03
+    // read for slaveAddr/startAddr/expectedRegCount. Used by the "Send Test Frame" button to rule
+    // out a bug in our own frame-building/CRC code, by replaying a fixed, independently-known-
+    // correct byte sequence (the Modbus spec's own canonical example) rather than one we
+    // construct ourselves. Returns false (nothing sent) if the port isn't open or a transaction
+    // is already in flight.
+    bool sendRawFrame(quint8 slaveAddr, quint16 startAddr, quint16 expectedRegCount, const QByteArray &rawFrame);
 
 signals:
     // direction is "TX" or "RX" (or "RX (timeout, partial)" for a timed-out partial response).

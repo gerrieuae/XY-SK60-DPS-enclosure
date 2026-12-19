@@ -62,7 +62,26 @@ bool ModbusMaster::openPort(const QString &portName, qint32 baudRate)
     m_serialPort->setStopBits(QSerialPort::OneStop);
     m_serialPort->setFlowControl(QSerialPort::NoFlowControl);
 
-    return m_serialPort->open(QIODevice::ReadWrite);
+    if (!m_serialPort->open(QIODevice::ReadWrite))
+    {
+        return false;
+    }
+
+    // Known gotcha for this device family: leaving DTR/RTS asserted on port-open has been
+    // reported to silence the module's replies entirely (observed with raw pyserial against a
+    // sibling SK150 unit). Explicitly deassert both right after opening.
+    m_serialPort->setDataTerminalReady(false);
+    m_serialPort->setRequestToSend(false);
+    return true;
+}
+
+bool ModbusMaster::setBaudRate(qint32 baudRate)
+{
+    if (!isOpen())
+    {
+        return false;
+    }
+    return m_serialPort->setBaudRate(baudRate);
 }
 
 void ModbusMaster::closePort()
@@ -132,6 +151,24 @@ bool ModbusMaster::writeSingleRegister(quint8 slaveAddr, quint16 regAddr, quint1
     m_expectedResponseLen = 8;
 
     sendFrame(appendCrc(frame));
+    return true;
+}
+
+bool ModbusMaster::sendRawFrame(quint8 slaveAddr, quint16 startAddr, quint16 expectedRegCount,
+                                 const QByteArray &rawFrame)
+{
+    if (!isOpen() || m_busy)
+    {
+        return false;
+    }
+
+    m_pendingKind = PendingKind::Read;
+    m_pendingSlaveAddr = slaveAddr;
+    m_pendingStartAddr = startAddr;
+    m_pendingValue = expectedRegCount;
+    m_expectedResponseLen = 5 + static_cast<int>(expectedRegCount) * 2;
+
+    sendFrame(rawFrame);
     return true;
 }
 
