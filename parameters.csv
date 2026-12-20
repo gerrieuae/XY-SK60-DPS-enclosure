@@ -46,7 +46,7 @@ vent_len_max,mm,20 mm,20,Longest vent slot; longer runs are split by slot_bridge
 lid_vent_margin,mm,30 mm,30,Lid vent fields: X margin from the outer wall,false
 lid_vent_gap,mm,4 mm,4,Gap between the fan and the lid vent fields (Y),false
 lid_vent_front_l,mm,14 mm,14,Front lid vent slot length (Y),false
-lid_vent_rear_l,mm,vent_len_max,20,Rear lid vent slot length (Y),false
+lid_vent_rear_l,mm,17 mm,17,Rear lid vent slot length (Y),false
 lid_vent_n,,floor((enc_w - 2*lid_vent_margin) / vent_pitch) + 1,16,Lid vent slots per field (follows enc_w),false
 grille_l,mm,fan_s - 10 mm,40,"Fan grille: longest slot run (Y), split by slot_bridge",false
 grille_n,,floor((fan_s - 18 mm) / vent_pitch) + 1,9,Fan grille slots (follows fan_s),false

@@ -108,7 +108,7 @@ All slots are **2 mm wide** (`slot_w`; a 2.5 mm test probe cannot enter) on a 4 
 |---|---|---|
 | Fan grille | Lid, over the fan | 9 slots, each split by a 3 mm bridge; they end inside the Ø44 fan circle (`fan_grille_r` 22), so the middle five are 2 × 18.5 and the outer ones shorter (2 × 16.2 and 2 × 12.5) |
 | Lid vents, front | Lid, Y −45.5 to −31.5 (above the controller's heatsink) | 16 × 14 |
-| Lid vents, rear | Lid, Y 26.5 to 46.5 | 16 × 20 |
+| Lid vents, rear | Lid, Y 26.5 to 43.5 (2 mm clear of the ESP32 backstop) | 16 × 17 |
 | Floor vents, front | Floor, Y −70.5 to −63 | 20 × 7.5 |
 | Floor vents, right | Floor, X 36–50, Y −52.5 to 47.5 | 4 × (5 × 17.6) |
 | Floor vents, left | Floor, X −50 to −36, Y −27.5 to 47.5 | 4 × (4 × 16.5) |
@@ -248,7 +248,7 @@ The enclosure is driven by the parameters below (SolidCraft → Parameters). The
 | Lid name | `name_text`, `name_h` 4.7, `name_front` 10, `name_depth` 0.3, `name_y` = `−enc_d/2 + name_front` | Centred text on the lid; `name_h` is not scaled with `enc_w`, so re-check the 60 % coverage after a width change |
 | Front labels | `label_neg`, `label_earth`, `label_pos`, `label_mains` (texts), `label_z` 26, `mains_z` = `sw_z + 13`, `label_h` = `name_h * 0.8` | 80 % of the lid name's height, same depth; the socket labels follow `ban_x` and `ban_pitch`, MAINS follows `sw_x` and `sw_z` |
 | Fan | `fan_x`, `fan_y`, `fan_s` 50, `fan_hole_pitch` 40, `fan_screw_d` 3.4, `fan_csk_d` 6.8, `grille_l` = `fan_s − 10`, `fan_grille_r` = `fan_s/2 − 3` | Grille slots and screw holes follow the fan. The 9 slots are separate cuts (`Fan_Grille_1A`…`9B`), each as long as `grille_l` allows inside `fan_grille_r`; `grille_n` and `grille_seg` no longer drive them |
-| Lid vents | `lid_vent_margin` 30, `lid_vent_gap` 4, `lid_vent_front_l` 14, `lid_vent_rear_l` = `vent_len_max`, `lid_vent_n` | Centred fields, `lid_vent_gap` in front of and behind the fan |
+| Lid vents | `lid_vent_margin` 30, `lid_vent_gap` 4, `lid_vent_front_l` 14, `lid_vent_rear_l` 17, `lid_vent_n` | Centred fields, `lid_vent_gap` in front of and behind the fan |
 | Floor vents, front | `fv_front_margin` 22, `fv_front_gap` 2, `fv_front_l` 7.5, `fv_front_n` | Centred field just inside the front wall |
 | Floor vents, sides | `fv_side_in` 11, `fv_side_clear` 2, `fv_right_n`, `fv_left_n`, `fv_side_rear_margin` 27.5, `fv_right_front_margin` 22.5, `fv_left_front_margin` 47.5, `fv_right_l`, `fv_left_l`, `fv_right_seg`, `fv_left_seg` | Runs along the side walls, split into ≤ `vent_len_max` segments. The slot count per side is what fits between the outer wall and the PSU standoff plus `fv_side_clear` (4 per side at 120 wide, 3 at 110, 2 at 100) |
 | Vents, common | `vent_pitch` 4, `vent_len_max` 20, `slot_w` 2, `slot_bridge` 3 | |
