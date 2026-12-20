@@ -6,11 +6,11 @@
  * must not be changed without asking. It is included from both C-style modules and Arduino
  * .cpp files, so it only uses stdint.h types and plain #define constants.
  *
- * Board swapped from the ESP32-WROOM DevKit V1 to an ESP32-C3-DevKitM-1 (2026-12-20, not yet
- * wired to the XY-SK60 on the new board). The C3 has no UART2/Serial2 - only Serial (UART0, the
- * USB debug link) and Serial1 (UART1, used here for the PSU link) - and GPIO16/17 are not even
- * broken out on the DevKitM-1's ESP32-C3-MINI-1 module (reserved for its embedded flash). Pins
- * below are placeholders (free, non-strapping GPIOs on the DevKitM-1) pending the real wiring.
+ * Board: ESP32-C3 Super Mini (2026-12-20, not yet wired to the XY-SK60), replacing the
+ * ESP32-WROOM DevKit V1. The C3 has no UART2/Serial2: Serial is its native USB port (debug) and
+ * Serial1 (UART1) is the PSU link, routed to the header pins marked RX (GPIO20) and TX (GPIO21).
+ * Those are UART0's default pins, free here because debug output uses USB. Note the chip's boot
+ * ROM still prints a short text log on TX (GPIO21) at every reset, before this firmware starts.
  *
  * Build-verified (2026-12-20) for both the `ESP32` and `ESP32-sim` PlatformIO environments
  * (`pio run -e ESP32` / `pio run -e ESP32-sim`) - compiles and links cleanly against the C3
@@ -21,11 +21,11 @@
 
 #include <stdint.h>
 
-/** @brief PSU UART (Serial1) RX pin, wired to the XY-SK60 Modbus TX. Placeholder - not yet wired. */
-#define PSU_UART_RX_PIN         (4U)
+/** @brief PSU UART (Serial1) RX pin (marked RX on the Super Mini), to the XY-SK60 Modbus TX. */
+#define PSU_UART_RX_PIN         (20U)
 
-/** @brief PSU UART (Serial1) TX pin, wired to the XY-SK60 Modbus RX. Placeholder - not yet wired. */
-#define PSU_UART_TX_PIN         (5U)
+/** @brief PSU UART (Serial1) TX pin (marked TX on the Super Mini), to the XY-SK60 Modbus RX. */
+#define PSU_UART_TX_PIN         (21U)
 
 /** @brief Modbus-RTU link speed to the XY-SK60. Factory default is 115200 8N1. */
 #define PSU_UART_BAUD_RATE      (115200UL)

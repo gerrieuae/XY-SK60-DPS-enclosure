@@ -15,8 +15,8 @@ Always refer to `platformio.ini` for:
 ## 0. Project Overview
 
 This board sits inside the `cREATRON DPS XY-SK60X` enclosure (see `../spec.md`) next to an XY-SK60 buck
-DPS controller, fed from an AC-DC2416 36 V DC supply. The MCU is an **ESP32-C3-DevKitM-1**
-(`esp32-c3-devkitm-1`, single-core RISC-V with WiFi + BLE; swapped from an ESP32-WROOM DevKit V1 on
+DPS controller, fed from an AC-DC2416 36 V DC supply. The MCU is an **ESP32-C3 Super Mini**
+(built as `esp32-c3-devkitm-1` with overrides in `platformio.ini`; single-core RISC-V with WiFi + BLE; swapped from an ESP32-WROOM DevKit V1 on
 2026-12-20 — not yet wired to the XY-SK60 on the new board). It talks to the XY-SK60 over its
 **second hardware UART (`Serial1`/UART1 — the C3 has only two UARTs total, no UART2)** using
 **Modbus-RTU**, and exposes a web page over WebSockets so any number of phones/laptops on the same
@@ -378,13 +378,11 @@ void exampleProcess(void)
 * A `hardware.h` file defining the pin and link constants below MUST exist under
   `control/include/` before any PSU code is written. Once created, treat it like the supplied
   GPIO file in prior projects: **NEVER delete or change without asking**.
-* `Serial1` (UART1) is the Modbus link to the XY-SK60. The ESP32-C3 has no UART2, and GPIO16/17
-  (the old WROOM32 `Serial2` default pins) are not even broken out on the DevKitM-1's
-  ESP32-C3-MINI-1 module (reserved for its embedded flash) — `PSU_UART_RX_PIN`/`PSU_UART_TX_PIN`
-  in `hardware.h` are currently `GPIO4`/`GPIO5` as placeholders pending the real wiring on the new
-  board. No RS485 transceiver — direct TTL, cross RX/TX, common GND.
-* Constants to define in `hardware.h`: `PSU_UART_RX_PIN` (4, placeholder), `PSU_UART_TX_PIN`
-  (5, placeholder), `PSU_UART_BAUD` (115200), `PSU_MODBUS_SLAVE_ADDR` (1).
+* `Serial1` (UART1) is the Modbus link to the XY-SK60. It uses the Super Mini's
+  header pins marked RX (`GPIO20`) and TX (`GPIO21`), which are free because debug output goes over
+  the native USB port. The boot ROM still prints a short log on TX at reset. No RS485 transceiver — direct TTL, cross RX/TX, common GND.
+* Constants to define in `hardware.h`: `PSU_UART_RX_PIN` (20), `PSU_UART_TX_PIN`
+  (21), `PSU_UART_BAUD` (115200), `PSU_MODBUS_SLAVE_ADDR` (1).
 
 ### XY-SK60 register map (subset used by this firmware)
 
@@ -469,8 +467,8 @@ not just in the HTML (see §7).
 
 * Use `gprintf` for ALL serial output — treat it exactly like `printf`
 * NEVER use `Serial.print`, `printf`, or any other print mechanism
-* UART channel assignment (MANDATORY) — both are *print* channels over the USB debug UART
-  (`Serial`/UART0); UART1 (`Serial1`) is reserved exclusively for binary Modbus traffic to the
+* UART channel assignment (MANDATORY) — both are *print* channels over the USB debug port
+  (`Serial`, the C3's native USB); UART1 (`Serial1`) is reserved exclusively for binary Modbus traffic to the
   XY-SK60 and must never carry human-readable text:
   * `gDBG` — general debug messages, status output, development logging
   * `gPSU` — human-readable summaries/errors about Modbus transactions with the XY-SK60

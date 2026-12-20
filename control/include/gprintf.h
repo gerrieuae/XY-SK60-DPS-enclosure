@@ -2,7 +2,7 @@
  * @file gprintf.h
  * @brief printf-style logging over named channels, per control/CLAUDE.md §8.
  *
- * Both channels print to the USB debug UART (Serial/UART0). UART1 (Serial1) is reserved
+ * Both channels print to the native USB serial port (Serial). UART1 (Serial1) is reserved
  * exclusively for binary Modbus traffic to the XY-SK60 and must never receive text from here.
  */
 #ifndef GPRINTF_H
@@ -26,7 +26,7 @@ extern "C" {
 #endif
 
 /**
- * @brief Starts the underlying debug UART. Call once from setup() before any gprintf() call.
+ * @brief Starts the underlying debug port. Call once from setup() before any gprintf() call.
  */
 void gprintfInit(void);
 

@@ -17,6 +17,10 @@ static const char *const gChannelTag[GPRINTF_CHANNEL_COUNT] = { "DBG", "PSU" };
 void gprintfInit(void)
 {
     Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+    /* Serial is the C3's native USB: drop output rather than stall loop() when no PC reads it. */
+    Serial.setTxTimeoutMs(0);
+#endif
 }
 
 void gprintfSetChannelEnabled(gprintf_channel_t channel, bool enabled)

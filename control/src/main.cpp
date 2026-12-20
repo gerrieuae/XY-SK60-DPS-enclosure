@@ -14,7 +14,7 @@
 #include "hardware.h"
 #include "psuModbus.h"
 #include "webServer.h"
-#include "wifiSta.h"
+#include "wifiStaLink.h"
 #include "wsTelemetry.h"
 
 static uint32_t gLastTelemetryLogTimestamp = 0U;

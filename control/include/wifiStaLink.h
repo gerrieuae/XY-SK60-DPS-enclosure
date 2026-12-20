@@ -1,5 +1,5 @@
 /**
- * @file wifiSta.h
+ * @file wifiStaLink.h
  * @brief Joins the home WiFi network as a station (STA-only mode, see CLAUDE.md §0) and
  * publishes an mDNS hostname so the control page stays reachable at a fixed name even if the
  * router hands out a different DHCP address.

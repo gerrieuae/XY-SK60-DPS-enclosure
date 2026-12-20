@@ -1,8 +1,8 @@
 /**
- * @file wifiSta.cpp
- * @brief Implementation of the WiFi station connection and mDNS bring-up (see wifiSta.h).
+ * @file wifiStaLink.cpp
+ * @brief Implementation of the WiFi station connection and mDNS bring-up (see wifiStaLink.h).
  */
-#include "wifiSta.h"
+#include "wifiStaLink.h"
 
 #include <ESPmDNS.h>
 #include <WiFi.h>
