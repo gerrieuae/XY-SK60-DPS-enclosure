@@ -11,6 +11,10 @@
  * USB debug link) and Serial1 (UART1, used here for the PSU link) - and GPIO16/17 are not even
  * broken out on the DevKitM-1's ESP32-C3-MINI-1 module (reserved for its embedded flash). Pins
  * below are placeholders (free, non-strapping GPIOs on the DevKitM-1) pending the real wiring.
+ *
+ * Build-verified (2026-12-20) for both the `ESP32` and `ESP32-sim` PlatformIO environments
+ * (`pio run -e ESP32` / `pio run -e ESP32-sim`) - compiles and links cleanly against the C3
+ * target, no warnings. Not yet verified against real hardware (see above - unwired).
  */
 #ifndef HARDWARE_H
 #define HARDWARE_H
