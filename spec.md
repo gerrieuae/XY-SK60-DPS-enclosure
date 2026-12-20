@@ -2,7 +2,7 @@
 
 **Project:** 36 V / 5 A benchtop DC power supply in a 3D-printed enclosure
 **Designer:** Gerrie
-**CAD tool:** SolidCraft 0.25.1 (parametric `.sc`)
+**CAD tool:** SolidCraft 0.68.0 (parametric `.sc`)
 **Current design file:** `PSU_Enclosure_120x85.sc`
 **Revision:** v3.1, 2026-11-01. Parametric rework of v3 (same geometry at 120 × 150 × 85). Replaces the 2026-10-28 spec (165 × 178 × 75 box with banana columns beside the display).
 **Status:** Model complete, split for printing, no interference. A few dimensions still need checking before the first print (see §8).
