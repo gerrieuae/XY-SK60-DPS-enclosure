@@ -80,7 +80,7 @@
  */
 #include "secrets.h"
 
-/** @brief How often wifiStaProcess() retries WiFi.begin() while disconnected. */
+/** @brief How often wifiStaProcess() logs that it is still trying to join the WiFi network. */
 #define WIFI_STA_RECONNECT_INTERVAL_MS (5000U)
 
 /**

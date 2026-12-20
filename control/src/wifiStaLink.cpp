@@ -12,9 +12,17 @@
 
 /**
  * @brief Radio transmit power. At the default 20 dBm the ESP32-C3 Super Mini on the bench
- * (2026-12-20) could not join or hold the network; at 8.5 dBm it joined at once.
+ * (2026-12-20) often could not join the network; at 8.5 dBm it joined every time.
  */
 #define WIFI_STA_TX_POWER (WIFI_POWER_8_5dBm)
+
+/**
+ * @brief How long one attempt to join may take before a fresh one is started. The Arduino core
+ * retries common failures itself but gives up for good on others (e.g. reason 39, timeout), so
+ * without this the board could stay offline until reset. Long enough not to cut short a slow
+ * join that is still waiting for an IP address.
+ */
+#define WIFI_STA_ATTEMPT_TIMEOUT_MS (15000U)
 
 /**
  * @brief WiFi station connection states driven by wifiStaProcess().
@@ -26,7 +34,8 @@ typedef enum
 } wifi_sta_state_t;
 
 static wifi_sta_state_t gWifiStaState = WIFI_STA_STATE_CONNECTING;
-static uint32_t gLastReconnectAttemptTimestamp = 0U;
+static uint32_t gLastStillConnectingLogTimestamp = 0U;
+static uint32_t gAttemptStartTimestamp = 0U;
 
 /**
  * @brief Logs the current station IP and starts the mDNS responder. Called once, the moment
@@ -63,7 +72,8 @@ bool wifiStaInit(void)
     }
 
     gWifiStaState = WIFI_STA_STATE_CONNECTING;
-    gLastReconnectAttemptTimestamp = millis();
+    gLastStillConnectingLogTimestamp = millis();
+    gAttemptStartTimestamp = millis();
 
     gDBG("WiFi STA connecting to \"%s\"...\n", WIFI_STA_SSID);
 
@@ -80,9 +90,17 @@ void wifiStaProcess(void)
                 gWifiStaState = WIFI_STA_STATE_CONNECTED;
                 announceConnected();
             }
-            else if ((millis() - gLastReconnectAttemptTimestamp) >= WIFI_STA_RECONNECT_INTERVAL_MS)
+            else if ((millis() - gAttemptStartTimestamp) >= WIFI_STA_ATTEMPT_TIMEOUT_MS)
             {
-                gLastReconnectAttemptTimestamp = millis();
+                gAttemptStartTimestamp = millis();
+                gLastStillConnectingLogTimestamp = millis();
+                gDBG("WiFi STA not joined to \"%s\" - trying again\n", WIFI_STA_SSID);
+                (void)WiFi.disconnect();
+                (void)WiFi.begin(WIFI_STA_SSID, WIFI_STA_PASSWORD);
+            }
+            else if ((millis() - gLastStillConnectingLogTimestamp) >= WIFI_STA_RECONNECT_INTERVAL_MS)
+            {
+                gLastStillConnectingLogTimestamp = millis();
                 gDBG("WiFi STA still connecting to \"%s\"...\n", WIFI_STA_SSID);
             }
             break;
@@ -92,7 +110,8 @@ void wifiStaProcess(void)
             {
                 gDBG("WiFi STA link to \"%s\" lost - reconnecting\n", WIFI_STA_SSID);
                 gWifiStaState = WIFI_STA_STATE_CONNECTING;
-                gLastReconnectAttemptTimestamp = millis();
+                gLastStillConnectingLogTimestamp = millis();
+                gAttemptStartTimestamp = millis();
                 WiFi.reconnect();
             }
             break;
