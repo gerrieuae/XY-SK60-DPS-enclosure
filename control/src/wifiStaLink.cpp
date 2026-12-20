@@ -11,6 +11,12 @@
 #include "hardware.h"
 
 /**
+ * @brief Radio transmit power. At the default 20 dBm the ESP32-C3 Super Mini on the bench
+ * (2026-12-20) could not join or hold the network; at 8.5 dBm it joined at once.
+ */
+#define WIFI_STA_TX_POWER (WIFI_POWER_8_5dBm)
+
+/**
  * @brief WiFi station connection states driven by wifiStaProcess().
  */
 typedef enum
@@ -50,6 +56,11 @@ bool wifiStaInit(void)
 {
     WiFi.mode(WIFI_STA);
     WiFi.begin(WIFI_STA_SSID, WIFI_STA_PASSWORD);
+    /* Only takes effect once the radio has been started, so it must follow begin(). */
+    if (!WiFi.setTxPower(WIFI_STA_TX_POWER))
+    {
+        gDBG("WiFi TX power could not be set\n");
+    }
 
     gWifiStaState = WIFI_STA_STATE_CONNECTING;
     gLastReconnectAttemptTimestamp = millis();

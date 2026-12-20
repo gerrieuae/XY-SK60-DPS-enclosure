@@ -11,16 +11,27 @@
 /** @brief Longest formatted message gprintf() will build before truncating. */
 #define GPRINTF_MESSAGE_BUFFER_SIZE (192U)
 
+/** @brief Native USB transmit buffer, large enough for a burst of several messages. */
+#define GPRINTF_USB_TX_BUFFER_SIZE (1024U)
+
+/**
+ * @brief Longest wait for a PC to collect USB output before it is dropped. Must not be 0: the
+ * Arduino core (2.0.17) decrements this as an unsigned retry count, so 0 wraps around and
+ * freezes loop() as soon as the buffer fills with no PC reading it.
+ */
+#define GPRINTF_USB_TX_TIMEOUT_MS (2U)
+
 static bool gChannelEnabled[GPRINTF_CHANNEL_COUNT] = { true, true };
 static const char *const gChannelTag[GPRINTF_CHANNEL_COUNT] = { "DBG", "PSU" };
 
 void gprintfInit(void)
 {
-    Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
     /* Serial is the C3's native USB: drop output rather than stall loop() when no PC reads it. */
-    Serial.setTxTimeoutMs(0);
+    (void)Serial.setTxBufferSize(GPRINTF_USB_TX_BUFFER_SIZE);
+    Serial.setTxTimeoutMs(GPRINTF_USB_TX_TIMEOUT_MS);
 #endif
+    Serial.begin(115200);
 }
 
 void gprintfSetChannelEnabled(gprintf_channel_t channel, bool enabled)
