@@ -2,7 +2,7 @@
  * @file gprintf.h
  * @brief printf-style logging over named channels, per control/CLAUDE.md §8.
  *
- * Both channels print to the USB debug UART (Serial/UART0). UART2 (Serial2) is reserved
+ * Both channels print to the USB debug UART (Serial/UART0). UART1 (Serial1) is reserved
  * exclusively for binary Modbus traffic to the XY-SK60 and must never receive text from here.
  */
 #ifndef GPRINTF_H

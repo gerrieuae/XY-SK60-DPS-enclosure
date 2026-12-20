@@ -15,8 +15,10 @@ Always refer to `platformio.ini` for:
 ## 0. Project Overview
 
 This board sits inside the `cREATRON DPS XY-SK60X` enclosure (see `../spec.md`) next to an XY-SK60 buck
-DPS controller, fed from an AC-DC2416 36 V DC supply. The ESP32 (generic "ESP32-WROOM DevKit V1" board,
-`esp32doit-devkit-v1`) talks to the XY-SK60 over its **second hardware UART (UART2)** using
+DPS controller, fed from an AC-DC2416 36 V DC supply. The MCU is an **ESP32-C3-DevKitM-1**
+(`esp32-c3-devkitm-1`, single-core RISC-V with WiFi + BLE; swapped from an ESP32-WROOM DevKit V1 on
+2026-12-20 — not yet wired to the XY-SK60 on the new board). It talks to the XY-SK60 over its
+**second hardware UART (`Serial1`/UART1 — the C3 has only two UARTs total, no UART2)** using
 **Modbus-RTU**, and exposes a web page over WebSockets so any number of phones/laptops on the same
 network can view live readings and control the output at the same time.
 
@@ -80,10 +82,10 @@ After ANY new functionality is added and verified:
 
 * Use **Standard C** wherever possible
 * Only use C++ when absolutely necessary. In practice the Arduino framework itself (`setup()`,
-  `loop()`, `HardwareSerial`, `Serial2`) and the Async web server/WebSocket library (Phase 2+)
+  `loop()`, `HardwareSerial`, `Serial1`) and the Async web server/WebSocket library (Phase 2+)
   are C++-only, so files that touch them are `.cpp`. Our own Modbus RTU master (§5) has no
   third-party C++ dependency — write it in plain-C style (structs/enums, no custom classes,
-  `extern "C"` headers) even though it lives in a `.cpp` file for `Serial2` access.
+  `extern "C"` headers) even though it lives in a `.cpp` file for `Serial1` access.
 
 ---
 
@@ -264,7 +266,7 @@ other clients.
 * Busy-wait loops (`while`, `for` waiting on condition)
 * Any function that does not return quickly
 * Synchronous/blocking Modbus calls — `modbusRtuMasterProcess()` must be pumped from `loop()` on
-  every pass and reports completion via callback, never by blocking on `Serial2`
+  every pass and reports completion via callback, never by blocking on `Serial1`
 
 ---
 
@@ -376,10 +378,13 @@ void exampleProcess(void)
 * A `hardware.h` file defining the pin and link constants below MUST exist under
   `control/include/` before any PSU code is written. Once created, treat it like the supplied
   GPIO file in prior projects: **NEVER delete or change without asking**.
-* UART2 is the Modbus link to the XY-SK60: default ESP32 `Serial2` pins, `GPIO16` = RX2,
-  `GPIO17` = TX2. No RS485 transceiver — direct TTL, cross RX/TX, common GND.
-* Constants to define in `hardware.h`: `PSU_UART_RX_PIN` (16), `PSU_UART_TX_PIN` (17),
-  `PSU_UART_BAUD` (115200), `PSU_MODBUS_SLAVE_ADDR` (1).
+* `Serial1` (UART1) is the Modbus link to the XY-SK60. The ESP32-C3 has no UART2, and GPIO16/17
+  (the old WROOM32 `Serial2` default pins) are not even broken out on the DevKitM-1's
+  ESP32-C3-MINI-1 module (reserved for its embedded flash) — `PSU_UART_RX_PIN`/`PSU_UART_TX_PIN`
+  in `hardware.h` are currently `GPIO4`/`GPIO5` as placeholders pending the real wiring on the new
+  board. No RS485 transceiver — direct TTL, cross RX/TX, common GND.
+* Constants to define in `hardware.h`: `PSU_UART_RX_PIN` (4, placeholder), `PSU_UART_TX_PIN`
+  (5, placeholder), `PSU_UART_BAUD` (115200), `PSU_MODBUS_SLAVE_ADDR` (1).
 
 ### XY-SK60 register map (subset used by this firmware)
 
@@ -465,7 +470,7 @@ not just in the HTML (see §7).
 * Use `gprintf` for ALL serial output — treat it exactly like `printf`
 * NEVER use `Serial.print`, `printf`, or any other print mechanism
 * UART channel assignment (MANDATORY) — both are *print* channels over the USB debug UART
-  (`Serial`/UART0); UART2 (`Serial2`) is reserved exclusively for binary Modbus traffic to the
+  (`Serial`/UART0); UART1 (`Serial1`) is reserved exclusively for binary Modbus traffic to the
   XY-SK60 and must never carry human-readable text:
   * `gDBG` — general debug messages, status output, development logging
   * `gPSU` — human-readable summaries/errors about Modbus transactions with the XY-SK60
@@ -495,8 +500,8 @@ not just in the HTML (see §7).
 
 ## 10. Implementation Roadmap
 
-1. **Phase 0 — bench link check:** wire UART2 to the XY-SK60, confirm basic register reads
-   (VOUT/IOUT) over `gDBG` before writing any web code.
+1. **Phase 0 — bench link check:** wire `Serial1` (UART1) to the XY-SK60, confirm basic register
+   reads (VOUT/IOUT) over `gDBG` before writing any web code.
 2. **Phase 1 — Modbus master:** `hardware.h`, hand-written non-blocking Modbus RTU master
    (`modbusRtuMaster`) plus the PSU-specific poll/write state machine (`psuModbus`) for the
    register block in §6, logged via `gDBG`/`gPSU`.

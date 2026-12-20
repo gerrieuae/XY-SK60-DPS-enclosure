@@ -55,7 +55,8 @@ extern "C" {
 #endif
 
 /**
- * @brief Starts Serial2 at the given baud rate/pins and resets the master state machine.
+ * @brief Starts Serial1 (the PSU UART) at the given baud rate/pins and resets the master state
+ * machine.
  *
  * @param[in] rxPin    GPIO wired to the slave's Modbus TX line.
  * @param[in] txPin    GPIO wired to the slave's Modbus RX line.

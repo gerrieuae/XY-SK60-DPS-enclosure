@@ -5,17 +5,23 @@
  * Per control/CLAUDE.md §6: this file is the single source of truth for GPIO/UART wiring and
  * must not be changed without asking. It is included from both C-style modules and Arduino
  * .cpp files, so it only uses stdint.h types and plain #define constants.
+ *
+ * Board swapped from the ESP32-WROOM DevKit V1 to an ESP32-C3-DevKitM-1 (2026-12-20, not yet
+ * wired to the XY-SK60 on the new board). The C3 has no UART2/Serial2 - only Serial (UART0, the
+ * USB debug link) and Serial1 (UART1, used here for the PSU link) - and GPIO16/17 are not even
+ * broken out on the DevKitM-1's ESP32-C3-MINI-1 module (reserved for its embedded flash). Pins
+ * below are placeholders (free, non-strapping GPIOs on the DevKitM-1) pending the real wiring.
  */
 #ifndef HARDWARE_H
 #define HARDWARE_H
 
 #include <stdint.h>
 
-/** @brief UART2 RX pin (ESP32 Serial2 default), wired to the XY-SK60 Modbus TX. */
-#define PSU_UART_RX_PIN         (16U)
+/** @brief PSU UART (Serial1) RX pin, wired to the XY-SK60 Modbus TX. Placeholder - not yet wired. */
+#define PSU_UART_RX_PIN         (4U)
 
-/** @brief UART2 TX pin (ESP32 Serial2 default), wired to the XY-SK60 Modbus RX. */
-#define PSU_UART_TX_PIN         (17U)
+/** @brief PSU UART (Serial1) TX pin, wired to the XY-SK60 Modbus RX. Placeholder - not yet wired. */
+#define PSU_UART_TX_PIN         (5U)
 
 /** @brief Modbus-RTU link speed to the XY-SK60. Factory default is 115200 8N1. */
 #define PSU_UART_BAUD_RATE      (115200UL)

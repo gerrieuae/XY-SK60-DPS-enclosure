@@ -122,21 +122,21 @@ static uint16_t modbusCrc16(const uint8_t *buffer, uint16_t length)
 }
 
 /**
- * @brief Discards any stray bytes already sitting in the UART2 receive buffer.
+ * @brief Discards any stray bytes already sitting in the PSU UART (Serial1) receive buffer.
  *
  * Called before every transmit so a late/duplicate byte from a previous (e.g. timed-out)
  * transaction can never be mistaken for part of the next response.
  */
 static void flushStaleResponseBytes(void)
 {
-    while (Serial2.available() > 0)
+    while (Serial1.available() > 0)
     {
-        (void)Serial2.read();
+        (void)Serial1.read();
     }
 }
 
 /**
- * @brief Appends the CRC16 to requestFrame and writes the whole frame out on Serial2.
+ * @brief Appends the CRC16 to requestFrame and writes the whole frame out on Serial1.
  *
  * @param[in] frameLengthWithoutCrc Number of meaningful bytes already in requestFrame.
  * @return Total bytes transmitted, including the two CRC bytes.
@@ -149,7 +149,7 @@ static uint8_t transmitRequestFrame(uint8_t frameLengthWithoutCrc)
     gModbusCtx.requestFrame[frameLengthWithoutCrc + 1U] = (uint8_t)((crc >> 8) & 0xFFU);
 
     flushStaleResponseBytes();
-    Serial2.write(gModbusCtx.requestFrame, (size_t)(frameLengthWithoutCrc + 2U));
+    Serial1.write(gModbusCtx.requestFrame, (size_t)(frameLengthWithoutCrc + 2U));
     return (uint8_t)(frameLengthWithoutCrc + 2U);
 }
 
@@ -223,7 +223,7 @@ static void retransmitForRetry(void)
     gModbusCtx.responseBytesReceived = 0U;
     gModbusCtx.expectedResponseLength = gModbusCtx.successResponseLength;
     flushStaleResponseBytes();
-    Serial2.write(gModbusCtx.requestFrame, (size_t)gModbusCtx.requestFrameLength);
+    Serial1.write(gModbusCtx.requestFrame, (size_t)gModbusCtx.requestFrameLength);
     gModbusCtx.requestStartTimestamp = millis();
 }
 
@@ -310,7 +310,7 @@ static void processCompleteResponse(void)
 
 void modbusRtuMasterInit(uint8_t rxPin, uint8_t txPin, uint32_t baudRate)
 {
-    Serial2.begin(baudRate, SERIAL_8N1, rxPin, txPin);
+    Serial1.begin(baudRate, SERIAL_8N1, rxPin, txPin);
     gModbusCtx.state = MODBUS_MASTER_STATE_IDLE;
     gModbusCtx.callback = NULL;
     gModbusCtx.userContext = NULL;
@@ -328,10 +328,10 @@ void modbusRtuMasterProcess(void)
         return;
     }
 
-    while ((Serial2.available() > 0) &&
+    while ((Serial1.available() > 0) &&
            (gModbusCtx.responseBytesReceived < MODBUS_RTU_RESPONSE_BUFFER_LEN))
     {
-        gModbusCtx.responseBuffer[gModbusCtx.responseBytesReceived] = (uint8_t)Serial2.read();
+        gModbusCtx.responseBuffer[gModbusCtx.responseBytesReceived] = (uint8_t)Serial1.read();
         gModbusCtx.responseBytesReceived++;
 
         if ((gModbusCtx.responseBytesReceived == 2U) &&
