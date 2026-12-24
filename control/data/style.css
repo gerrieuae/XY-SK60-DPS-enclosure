@@ -240,3 +240,14 @@ input[type="number"] {
   font-size: 0.85rem;
   line-height: 1.5;
 }
+
+/* Phones: the V-SET / I-SET box needs room for "36.00" / "5.000" even with large phone text.
+   Give it a minimum width and shrink the label, gaps and Set button around it instead. */
+@media (max-width: 600px) {
+  main { padding: 0.75rem; }
+  .control-card { padding: 0.75rem; }
+  .control-row-labeled { gap: 0.35rem; }
+  .control-card label { min-width: 0; font-size: 0.75rem; letter-spacing: 0; }
+  .control-row-labeled .btn { padding: 0.6rem 0.7rem; }
+  #vSetInput, #iSetInput { min-width: 4.6em; padding: 0.55rem 0.4rem; }
+}

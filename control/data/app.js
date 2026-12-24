@@ -35,6 +35,26 @@
   var lastKnownOutputOn = false;
   var lastKnownLocked = false;
 
+  /* True while a set box holds a value changed (arrows or typing) but not sent with Set yet:
+   * telemetry must not overwrite it, even when the box isn't focused. */
+  var unsentEdit = { vSetInput: false, iSetInput: false };
+
+  /* After Set, the box keeps the sent value until this time (ms), so a reading taken before
+   * the supply applied it doesn't briefly show the old value. After that the box shows the
+   * supply's own value again, so a write that failed is visible. */
+  var SENT_HOLD_MS = 1500;
+  var holdUntil = { vSetInput: 0, iSetInput: 0 };
+
+  /**
+   * @brief True if telemetry may write into a set box: not focused, no unsent change, and
+   * not just sent.
+   * @param {HTMLInputElement} input The V-SET or I-SET box.
+   * @returns {boolean}
+   */
+  function mayRefresh(input) {
+    return document.activeElement !== input && !unsentEdit[input.id] && Date.now() >= holdUntil[input.id];
+  }
+
   /**
    * @brief Disables every control (socket not open: nothing to send to).
    */
@@ -105,10 +125,10 @@
 
     /* Don't clobber a value the user is actively editing - harmless now (Set buttons are
      * disabled until Phase 4), but keeps this code correct once they're not. */
-    if (document.activeElement !== elements.vSetInput) {
+    if (mayRefresh(elements.vSetInput)) {
       elements.vSetInput.value = formatNumber(telemetry.vset, 2);
     }
-    if (document.activeElement !== elements.iSetInput) {
+    if (mayRefresh(elements.iSetInput)) {
       elements.iSetInput.value = formatNumber(telemetry.iset, 3);
     }
 
@@ -181,11 +201,17 @@
     };
   }
 
+  elements.vSetInput.addEventListener("input", function () { unsentEdit.vSetInput = true; });
+  elements.iSetInput.addEventListener("input", function () { unsentEdit.iSetInput = true; });
   elements.vSetApply.addEventListener("click", function () {
     sendCommand("setVSet", parseFloat(elements.vSetInput.value));
+    unsentEdit.vSetInput = false;
+    holdUntil.vSetInput = Date.now() + SENT_HOLD_MS;
   });
   elements.iSetApply.addEventListener("click", function () {
     sendCommand("setISet", parseFloat(elements.iSetInput.value));
+    unsentEdit.iSetInput = false;
+    holdUntil.iSetInput = Date.now() + SENT_HOLD_MS;
   });
   elements.outputToggle.addEventListener("click", function () {
     sendCommand("setOutput", !lastKnownOutputOn);
