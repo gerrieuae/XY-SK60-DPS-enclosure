@@ -86,8 +86,11 @@
 /**
  * @brief mDNS hostname the control page is published under, so it stays reachable at a fixed
  * name (http://xy-sk60.local) even if the router hands out a different DHCP address.
+ * A second board overrides it from its own build (env:ESP32-2 in platformio.ini).
  */
+#ifndef WIFI_MDNS_HOSTNAME
 #define WIFI_MDNS_HOSTNAME      "xy-sk60"
+#endif
 
 /** @brief TCP port the HTTP/WebSocket server listens on. */
 #define HTTP_SERVER_PORT        (80U)
@@ -96,9 +99,12 @@
  * @brief BLE GATT server identity and service/characteristic UUIDs (see bleGatt.h for the frame
  * formats). Randomly generated, not standard Bluetooth SIG UUIDs - fine for a private,
  * non-interoperable GATT profile like this one. This is the canonical set an Android/desktop BLE
- * client must match - see CLAUDE.md §14.
+ * client must match - see CLAUDE.md §14. The device name is overridden for a second board
+ * (env:ESP32-2 in platformio.ini); the UUIDs are the same on every board.
  */
+#ifndef BLE_DEVICE_NAME
 #define BLE_DEVICE_NAME             "XY-SK60-DPS"
+#endif
 
 /** @brief The one BLE service exposing both characteristics below. */
 #define BLE_SERVICE_UUID            "ba90a2e6-508c-4bc3-8cc1-9c9728234bf0"
